@@ -15,6 +15,20 @@ ESP-IDF v6.1, installed with the [ESP-IDF Installation Manager](https://docs.esp
 
 ## Build and flash
 
+### With make
+
+Inside `main-controller` or `module-controller`, on Windows or Linux:
+
+```
+make build
+make flash PORT=COM9
+make flash-monitor PORT=COM9
+```
+
+Each rule activates ESP-IDF for that command if the shell has not done it, so no setup is needed first. It does not activate the shell itself. `PORT` is optional, but set it when both boards are plugged in. If ESP-IDF is installed somewhere else, pass the activation script with `IDF_ACTIVATE=<path>`; the defaults are in `tools/idf.ps1` (Windows) and `tools/idf.sh` (Linux). Windows needs GNU make installed.
+
+### With idf.py
+
 Activate the environment once per PowerShell window (the path is where the installer put it):
 
 ```powershell
