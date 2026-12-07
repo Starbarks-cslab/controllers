@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs idf.py with the given arguments on Linux, activating ESP-IDF first
-# when the calling shell has not done so.
+# when the calling shell has not done so. The argument "ports" runs ports.py
+# instead.
 # Set IDF_ACTIVATE to use a different activation script.
 
 if [ -z "$IDF_PATH" ]; then
@@ -13,4 +14,8 @@ if [ -z "$IDF_PATH" ]; then
     . "$activate" > /dev/null
 fi
 
-exec "${IDF_PYTHON_ENV_PATH:+$IDF_PYTHON_ENV_PATH/bin/}python" "$IDF_PATH/tools/idf.py" "$@"
+python="${IDF_PYTHON_ENV_PATH:+$IDF_PYTHON_ENV_PATH/bin/}python"
+if [ "$1" = "ports" ]; then
+    exec "$python" "$(dirname "$0")/ports.py"
+fi
+exec "$python" "$IDF_PATH/tools/idf.py" "$@"

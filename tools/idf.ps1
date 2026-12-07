@@ -1,5 +1,6 @@
 # Runs idf.py with the given arguments on Windows, activating ESP-IDF first
-# when the calling shell has not done so.
+# when the calling shell has not done so. The argument "ports" runs ports.py
+# instead.
 # Set IDF_ACTIVATE to use a different activation script.
 
 if (-not $env:IDF_PATH) {
@@ -15,5 +16,10 @@ if (-not $env:IDF_PATH) {
     . $activate | Out-Null
 }
 
-& (Join-Path $env:IDF_PYTHON_ENV_PATH 'Scripts\python.exe') (Join-Path $env:IDF_PATH 'tools\idf.py') @args
+$python = Join-Path $env:IDF_PYTHON_ENV_PATH 'Scripts\python.exe'
+if ($args[0] -eq 'ports') {
+    & $python (Join-Path $PSScriptRoot 'ports.py')
+    exit $LASTEXITCODE
+}
+& $python (Join-Path $env:IDF_PATH 'tools\idf.py') @args
 exit $LASTEXITCODE

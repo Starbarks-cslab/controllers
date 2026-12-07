@@ -44,5 +44,11 @@
 #define SELF_TEST_CORE              1
 #define SELF_TEST_PERIOD_MS         10000
 
+/* Maintenance mode (periodic); replaces every task above while it runs. */
+#define MAINTENANCE_PRIORITY        3
+#define MAINTENANCE_STACK           4096
+#define MAINTENANCE_CORE            1
+#define MAINTENANCE_PERIOD_MS       20
+
 /* Depth of every inter-task queue. */
 #define QUEUE_LENGTH                8

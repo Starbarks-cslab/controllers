@@ -23,7 +23,11 @@ Inside `main-controller` or `module-controller`, on Windows or Linux:
 make build
 make flash PORT=COM9
 make flash-monitor PORT=COM9
+make monitor PORT=COM9
+make ports
 ```
+
+`make ports` lists the serial ports and which controller is on each. It asks every board for its chip type, which resets it.
 
 Each rule activates ESP-IDF for that command if the shell has not done it, so no setup is needed first. It does not activate the shell itself. `PORT` is optional, but set it when both boards are plugged in. If ESP-IDF is installed somewhere else, pass the activation script with `IDF_ACTIVATE=<path>`; the defaults are in `tools/idf.ps1` (Windows) and `tools/idf.sh` (Linux). Windows needs GNU make installed.
 
@@ -50,18 +54,18 @@ On the S3 devkit, flash through the UART connector. The other connector is the c
 
 ## Tasks
 
-Each task lives in its own file under `main/`. Priorities, stack sizes, periods and core assignments are in `main/task_config.h`. They are placeholders: the report does not define them yet.
+Each task lives in its own file under `main/`, in the folder of the operation mode it belongs to (see below). Priorities, stack sizes, periods and core assignments are in `main/task_config.h`. They are placeholders: the report does not define them yet.
 
 ### Main controller
 
 | ID | Task | File | Type | Woken by |
 |---|---|---|---|---|
-| S3-01 | User Input | `user_input.c` | Aperiodic | `user_input_queue` |
-| S3-02 | Data Dispatcher | `data_dispatcher.c` | Aperiodic | `data_queue` |
-| S3-03 | Service Dispatcher | `service_dispatcher.c` | Aperiodic | `service_queue` |
-| S3-04 | Module Receiver | `module_receiver.c` | Aperiodic | `module_queue` |
-| S3-05 | Status and Logging | `status_logging.c` | Periodic | timer |
-| S3-06 | Built-In Self-Tests | `self_test.c` | Periodic | timer |
+| S3-01 | User Input | `working/user_input.c` | Aperiodic | `user_input_queue` |
+| S3-02 | Data Dispatcher | `working/data_dispatcher.c` | Aperiodic | `data_queue` |
+| S3-03 | Service Dispatcher | `working/service_dispatcher.c` | Aperiodic | `service_queue` |
+| S3-04 | Module Receiver | `working/module_receiver.c` | Aperiodic | `module_queue` |
+| S3-05 | Status and Logging | `working/status_logging.c` | Periodic | timer |
+| S3-06 | Built-In Self-Tests | `idle/self_test.c` | Periodic | timer |
 
 The Module Receiver forwards each module status to the Data Dispatcher.
 
@@ -69,15 +73,51 @@ The Module Receiver forwards each module status to the Data Dispatcher.
 
 | ID | Task | File | Type | Woken by |
 |---|---|---|---|---|
-| C3-01 | Sensors | `sensors.c` | Periodic | timer |
-| C3-02 | Dispenser | `dispenser.c` | Aperiodic | `dispense_queue` |
-| C3-03 | Check Dispenser | `check_dispenser.c` | Aperiodic | `check_queue` |
-| C3-04 | Built-In Self-Tests | `self_test.c` | Periodic | timer |
+| C3-01 | Sensors | `working/sensors.c` | Periodic | timer |
+| C3-02 | Dispenser | `working/dispenser.c` | Aperiodic | `dispense_queue` |
+| C3-03 | Check Dispenser | `working/check_dispenser.c` | Aperiodic | `check_queue` |
+| C3-04 | Built-In Self-Tests | `idle/self_test.c` | Periodic | timer |
 
 The Dispenser asks Check Dispenser to verify each dispense.
+
+## Operation modes
+
+The sources under `main/` are grouped by operation mode:
+
+| Folder | Contents |
+|---|---|
+| `working/` | The tasks that serve the user |
+| `idle/` | The self-tests |
+| `maintenance/` | Maintenance mode: numbered tests run one at a time |
+
+Working and idle are not separate at run time yet: a normal boot starts the tasks of both folders.
+
+### Maintenance mode
+
+Hold the test button while the board resets. The module controller currently skips this and enters maintenance on every boot: `MAINTENANCE_ALWAYS` in `maintenance/maintenance.h` is set to 1; set it to 0 to get the normal tasks back. Only the maintenance task starts: it runs the selected test in a `switch` and each button press moves on to the next test, from 1 to 9 and back to 1.
+
+On the module controller the test number is shown on a 7-segment display:
+
+| Test | What it does |
+|---|---|
+| 1 | `test_servo`: the potentiometer sets the servo position |
+| 2 to 9 | Not defined yet |
+
+The main controller has the same switch with no tests and no display yet; its button pin (GPIO4) is not wired, so it always boots normally.
+
+### Module controller maintenance circuit
+
+Pins are in `module-controller/main/maintenance/maintenance_pins.h`. The schematic and a wiring chart are in the `docs` repo under `05_schematics/`.
+
+| Signal | C3 pin | Notes |
+|---|---|---|
+| Potentiometer wiper | GPIO0 | 10 k pot between GND and 3V3 through 3.3 k, so the wiper stays within the ADC range |
+| Test button | GPIO1 | Other side to GND; internal pull-up |
+| Display segments a b c d e f g | GPIO3 4 5 6 7 20 21 | HDSP-H101 (common anode) pins 7 6 4 2 1 9 10, each through 330 ohm; pins 3 and 8 to 3V3 |
+| Servo signal | GPIO10 | Servo powered from 5V and GND with 470 uF across it |
 
 ## Open points
 
 - The module controller is a BLE peripheral and publishes to MQTT, but the report's task set has no task for either.
-- Pin assignments and the LCD type are not decided, so no GPIO is used yet.
+- Pin assignments (other than the maintenance circuit) and the LCD type are not decided.
 - The assembly libraries for the sensors and actuators are still to be written.

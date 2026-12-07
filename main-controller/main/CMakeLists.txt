@@ -1,8 +1,10 @@
 idf_component_register(SRCS "main.c"
-                            "user_input.c"
-                            "data_dispatcher.c"
-                            "service_dispatcher.c"
-                            "module_receiver.c"
-                            "status_logging.c"
-                            "self_test.c"
-                       INCLUDE_DIRS ".")
+                            "working/user_input.c"
+                            "working/data_dispatcher.c"
+                            "working/service_dispatcher.c"
+                            "working/module_receiver.c"
+                            "working/status_logging.c"
+                            "idle/self_test.c"
+                            "maintenance/maintenance.c"
+                       INCLUDE_DIRS "."
+                       PRIV_REQUIRES esp_driver_gpio)

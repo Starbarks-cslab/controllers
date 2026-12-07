@@ -4,6 +4,7 @@
 
 #include "esp_log.h"
 
+#include "maintenance/maintenance.h"
 #include "task_config.h"
 #include "tasks.h"
 
@@ -31,6 +32,13 @@ static void start_task(TaskFunction_t task, const char *name, uint32_t stack,
 void app_main(void)
 {
     ESP_LOGI(TAG, "main controller starting");
+
+    if (maintenance_requested()) {
+        ESP_LOGI(TAG, "test button held, entering maintenance mode");
+        start_task(maintenance_task, "maintenance", MAINTENANCE_STACK,
+                   MAINTENANCE_PRIORITY, MAINTENANCE_CORE);
+        return;
+    }
 
     user_input_queue = create_queue(sizeof(input_event_t));
     data_queue = create_queue(sizeof(module_status_t));

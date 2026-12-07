@@ -1,6 +1,10 @@
 idf_component_register(SRCS "main.c"
-                            "sensors.c"
-                            "dispenser.c"
-                            "check_dispenser.c"
-                            "self_test.c"
-                       INCLUDE_DIRS ".")
+                            "working/sensors.c"
+                            "working/dispenser.c"
+                            "working/check_dispenser.c"
+                            "idle/self_test.c"
+                            "maintenance/maintenance.c"
+                            "maintenance/seven_segment.c"
+                            "maintenance/test_servo.c"
+                       INCLUDE_DIRS "."
+                       PRIV_REQUIRES esp_driver_gpio esp_driver_ledc esp_adc)
