@@ -1,4 +1,7 @@
-/* S3-02 Data Dispatcher: publishes sensor data over MQTT. */
+/**
+ * @brief Data Dispatcher task for publishing sensor data over MQTT.
+ * @file data_dispatcher.c
+ */
 
 #include <inttypes.h>
 

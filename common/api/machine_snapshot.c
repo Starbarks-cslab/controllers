@@ -1,0 +1,91 @@
+#include "api/machine_snapshot.h"
+
+#include <stdlib.h>
+
+#include "esp_log.h"
+#include "api/json_parse.h"
+
+static const char *TAG = "machine_snapshot";
+
+static bool parse_device(const cJSON *json, machine_device_t *device)
+{
+    return cJSON_IsObject(json) &&
+           json_read_text(json, "deviceId", &device->device_id, true) &&
+           json_read_text(json, "name", &device->name, true) &&
+           json_read_text(json, "connection", &device->connection, true) &&
+           json_read_text(json, "serviceState", &device->service_state, true) &&
+           json_read_text(json, "fault", &device->fault, false) &&
+           json_read_text(json, "lastStatus", &device->last_status, false);
+}
+
+static bool parse_module(const cJSON *json, machine_module_t *module)
+{
+    if (!cJSON_IsObject(json) ||
+        !json_read_text(json, "moduleId", &module->module_id, true) ||
+        !json_read_text(json, "flavorId", &module->flavor_id, true) ||
+        !json_read_nonnegative_integer(json, "lowStockThreshold", &module->low_stock_threshold) ||
+        !json_read_nonnegative_number(json, "unitWeight", &module->unit_weight) ||
+        !json_read_nonnegative_number(json, "sensorTolerance", &module->sensor_tolerance) ||
+        !json_read_nonnegative_integer(json, "verificationIntervalSeconds", &module->verification_interval_seconds) ||
+        !json_read_nonnegative_integer(json, "retryLimit", &module->retry_limit) ||
+        !json_read_text(json, "stockState", &module->stock_state, true) ||
+        !json_read_text(json, "state", &module->state, true) ||
+        !json_read_text(json, "weightObservedAt", &module->weight_observed_at, false) ||
+        !json_read_text(json, "fault", &module->fault, false) ||
+        !json_read_text(json, "lastStatus", &module->last_status, false)) {
+        return false;
+    }
+    const cJSON *weight = cJSON_GetObjectItemCaseSensitive(json, "weightGrams");
+    module->has_weight = weight && !cJSON_IsNull(weight);
+    return !module->has_weight || json_read_nonnegative_number(json, "weightGrams", &module->weight_grams);
+}
+
+esp_err_t machine_snapshot_parse(cJSON *json, machine_snapshot_t **snapshot)
+{
+    if (!snapshot) return ESP_ERR_INVALID_ARG;
+    *snapshot = NULL;
+    if (!json) return ESP_ERR_INVALID_ARG;
+    const cJSON *modules = cJSON_GetObjectItemCaseSensitive(json, "modules");
+    if (!cJSON_IsObject(json) || !cJSON_IsArray(modules)) {
+        ESP_LOGE(TAG, "Invalid snapshot");
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+
+    machine_snapshot_t *result = calloc(1, sizeof(*result));
+    if (!result) return ESP_ERR_NO_MEM;
+    result->module_count = (size_t)cJSON_GetArraySize(modules);
+    if (result->module_count) {
+        result->modules = calloc(result->module_count, sizeof(*result->modules));
+        if (!result->modules) {
+            free(result);
+            return ESP_ERR_NO_MEM;
+        }
+    }
+    if (!parse_device(cJSON_GetObjectItemCaseSensitive(json, "device"), &result->device)) {
+        ESP_LOGE(TAG, "Invalid device in snapshot");
+        free(result->modules);
+        free(result);
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    size_t index = 0;
+    const cJSON *module;
+    cJSON_ArrayForEach(module, modules) {
+        if (!parse_module(module, &result->modules[index++])) {
+            ESP_LOGE(TAG, "Invalid module in snapshot");
+            free(result->modules);
+            free(result);
+            return ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    result->json = json;
+    *snapshot = result;
+    return ESP_OK;
+}
+
+void machine_snapshot_delete(machine_snapshot_t *snapshot)
+{
+    if (!snapshot) return;
+    cJSON_Delete(snapshot->json);
+    free(snapshot->modules);
+    free(snapshot);
+}

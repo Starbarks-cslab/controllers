@@ -7,4 +7,4 @@ idf_component_register(SRCS "main.c"
                             "maintenance/seven_segment.c"
                             "maintenance/test_servo.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES esp_driver_gpio esp_driver_ledc esp_adc)
+                       PRIV_REQUIRES common esp_driver_gpio esp_driver_ledc esp_adc)

@@ -1,5 +1,7 @@
-/* S3-03 Service Dispatcher: authentication, payment, events and user
- * preferences over HTTPS. */
+/**
+ * @brief Service dispatcher for handling authentication, events, and user preferences over HTTPS.
+ * @file service_dispatcher.c
+ */
 
 #include "esp_log.h"
 
@@ -14,6 +16,7 @@ void service_dispatcher_task(void *arg)
     ESP_LOGI(TAG, "started, waiting for requests");
     for (;;) {
         xQueueReceive(service_queue, &request, portMAX_DELAY);
+
         /* TODO: send the HTTPS request. */
         ESP_LOGI(TAG, "request kind=%d", (int)request.kind);
     }

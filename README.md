@@ -52,6 +52,39 @@ The chip target and flash size come from each project's `sdkconfig.defaults`, so
 
 On the S3 devkit, flash through the UART connector. The other connector is the chip's native USB, which the NFC reader will use.
 
+## Main controller startup
+
+Before starting its tasks, the main controller connects to Wi-Fi and fetches
+the configured device and expected modules. Configure the SSID, password and
+API base URL under **Main controller network** in `idf.py menuconfig`. Use an
+address reachable by the ESP32, not `localhost`.
+
+For the local HTTP server, enable **Allow HTTP for local development** in the
+same menu. HTTP exposes the device key and response: use it only on a trusted
+development network with demo credentials. The current startup configuration
+uses the demo device ID and key. The server must already contain the bootstrapped
+demo device. Avoid committing the generated `sdkconfig`, which contains the
+Wi-Fi password. HTTPS startup requires configuring a trusted CA certificate
+in the code; it is not configured yet.
+
+If connection or retrieval fails, startup logs the error and does not start the
+application tasks; restart the controller to try again. On success, tasks can
+read the retained `machine_snapshot` struct, including its `device`, `modules`
+array and `module_count`. Its strings are owned by the snapshot. This is the
+server's expected configuration, not BLE discovery.
+For example, after checking `module_count > 0`, a task can read
+`machine_snapshot->modules[0].flavor_id`.
+
+Wi-Fi disconnect logs include the ESP-IDF reason code. A failure during
+authentication occurs before any API request; check the configured SSID and
+password and the access point's security settings before troubleshooting HTTP.
+
+The shared ESP-IDF component in `common/` is available to both controller
+projects. `common/api/` contains the API client, snapshot parsing and JSON
+field readers; `common/wifi/` provides `connect_wifi(ssid, password)`. Include
+their public headers using `api/` or `wifi/` prefixes. Each controller supplies
+its own Wi-Fi settings.
+
 ## Tasks
 
 Each task lives in its own file under `main/`, in the folder of the operation mode it belongs to (see below). Priorities, stack sizes, periods and core assignments are in `main/task_config.h`. They are placeholders: the report does not define them yet.

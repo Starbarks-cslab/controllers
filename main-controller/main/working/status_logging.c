@@ -1,4 +1,7 @@
-/* S3-05 Status and Logging: updates the serial console, LEDs and LCD. */
+/**
+ * @brief Status and Logging task for updating the serial console, LEDs and LCD.
+ * @file status_logging.c
+ */    
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"

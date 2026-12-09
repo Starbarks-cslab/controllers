@@ -1,4 +1,7 @@
-/* S3-01 User Input: NFC card reader, rotary encoder, OK and CANCEL buttons. */
+/**
+ * @brief User Input task for handling NFC card reader, rotary encoder, OK and CANCEL buttons.
+ * @file user_input.c
+ */    
 
 #include <inttypes.h>
 

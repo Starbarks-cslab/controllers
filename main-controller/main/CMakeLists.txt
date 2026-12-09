@@ -6,5 +6,6 @@ idf_component_register(SRCS "main.c"
                             "working/status_logging.c"
                             "idle/self_test.c"
                             "maintenance/maintenance.c"
+                            "service/service.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES esp_driver_gpio)
+                       PRIV_REQUIRES common esp_driver_gpio)

@@ -1,4 +1,6 @@
-/* S3-06 Built-In Self-Tests: periodically verifies the peripherals. */
+/**
+ * @brief Built-In Self-Tests: periodically verifies the peripherals
+ */
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"

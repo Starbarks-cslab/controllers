@@ -1,0 +1,19 @@
+menu "Main controller network"
+
+config MACHINE_WIFI_SSID
+    string "Wi-Fi SSID"
+    default "Redmi Note 13"
+
+config MACHINE_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default "plplplpl"
+
+config MACHINE_API_BASE_URL
+    string "Machine API base URL"
+    default "http://10.155.106.85:18080"
+
+config MACHINE_ALLOW_INSECURE_HTTP
+    bool "Allow HTTP for local development"
+    default y
+
+endmenu
