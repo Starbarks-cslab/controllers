@@ -8,10 +8,12 @@ idf_component_register(SRCS "main.c"
                             "modes/working/service_dispatcher.c"
                             "modes/working/module_receiver.c"
                             "modes/working/status_logging.c"
+                            "modes/working/status_publishing.c"
                             "modes/idle/self_test.c"
                             "modes/maintenance/maintenance.c"
                             "service/service.c"
+                            "service/time_sync.c"
                             "service/api_client.c"
                             "service/machine_snapshot.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES common esp_driver_gpio esp_http_client)
+                       PRIV_REQUIRES common esp_driver_gpio esp_event esp_http_client esp_netif)

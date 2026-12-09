@@ -13,6 +13,13 @@ typedef struct {
     bool allow_insecure_http_for_development;
 } api_client_config_t;
 
+typedef struct {
+    const char *timestamp;
+    const char *connection;
+    const char *fault;
+} api_main_status_t;
+
 esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **response, int *http_status);
+esp_err_t api_post_main_status(const api_client_config_t *config, const api_main_status_t *status, int *http_status);
 
 esp_err_t api_get_flavors(const api_client_config_t *config, cJSON **response, int *http_status);

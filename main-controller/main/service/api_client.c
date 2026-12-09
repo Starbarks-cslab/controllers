@@ -77,8 +77,22 @@ static char *encode_device_id(const char *id)
     return encoded;
 }
 
-static esp_err_t get_json(const api_client_config_t *config, const char *path,
-                          bool authenticated, cJSON **response, int *http_status)
+static char *device_status_path(const char *device_id)
+{
+    char *id = encode_device_id(device_id);
+    if (!id) return NULL;
+    const char *prefix = "/api/v1/realtime/devices/";
+    const char *suffix = "/status";
+    size_t path_size = strlen(prefix) + strlen(id) + strlen(suffix) + 1;
+    char *path = malloc(path_size);
+    if (path) snprintf(path, path_size, "%s%s%s", prefix, id, suffix);
+    free(id);
+    return path;
+}
+
+static esp_err_t request_json(const api_client_config_t *config, const char *path,
+                              bool authenticated, const char *request_body,
+                              cJSON **response, int *http_status)
 {
     size_t base_length = strlen(config->base_url);
     while (base_length > 0 && config->base_url[base_length - 1] == '/') {
@@ -114,6 +128,11 @@ static esp_err_t get_json(const api_client_config_t *config, const char *path,
     esp_err_t err = ESP_OK;
     if (authenticated) {
         err = esp_http_client_set_header(client, "X-Device-Key", config->device_key);
+    }
+    if (err == ESP_OK && request_body != NULL) {
+        err = esp_http_client_set_method(client, HTTP_METHOD_POST);
+        if (err == ESP_OK) err = esp_http_client_set_header(client, "Content-Type", "application/json");
+        if (err == ESP_OK) err = esp_http_client_set_post_field(client, request_body, (int)strlen(request_body));
     }
     if (err == ESP_OK) {
         err = esp_http_client_perform(client);
@@ -172,24 +191,10 @@ esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **res
         return ESP_ERR_INVALID_ARG;
     }
 
-    char *id = encode_device_id(config->device_id);
-    if (!id) {
-        return ESP_ERR_NO_MEM;
-    }
-    
-    const char *prefix = "/api/v1/realtime/devices/";
-    const char *suffix = "/status";
-    size_t path_size = strlen(prefix) + strlen(id) + strlen(suffix) + 1;
-    char *path = malloc(path_size);
-    if (!path) {
-        free(id);
-        return ESP_ERR_NO_MEM;
-    }
-    
-    snprintf(path, path_size, "%s%s%s", prefix, id, suffix);
-    esp_err_t err = get_json(config, path, true, response, http_status);
+    char *path = device_status_path(config->device_id);
+    if (!path) return ESP_ERR_NO_MEM;
+    esp_err_t err = request_json(config, path, true, NULL, response, http_status);
     free(path);
-    free(id);
     if (err == ESP_OK &&
         (!cJSON_IsObject(*response) ||
          !cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(*response, "device")) ||
@@ -216,12 +221,62 @@ esp_err_t api_get_flavors(const api_client_config_t *config,
         return ESP_ERR_INVALID_ARG;
     }
 
-    esp_err_t err = get_json(config, "/api/v1/flavors", false, response, http_status);
+    esp_err_t err = request_json(config, "/api/v1/flavors", false, NULL, response, http_status);
     if (err == ESP_OK && (!cJSON_IsObject(*response) || !cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(*response, "items")))) {
         ESP_LOGE(TAG, "Invalid flavors response");
         cJSON_Delete(*response);
         *response = NULL;
         return ESP_ERR_INVALID_RESPONSE;
     }
+    return err;
+}
+
+esp_err_t api_post_main_status(const api_client_config_t *config, const api_main_status_t *status, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config) || !valid_device_key(config->device_key) ||
+        !config->device_id || !*config->device_id ||
+        strlen(config->device_id) > API_MAX_DEVICE_ID_LENGTH || !status ||
+        !status->timestamp || !*status->timestamp || !status->connection || !status->fault || !*status->fault ||
+        (strcmp(status->connection, "primary") != 0 && strcmp(status->connection, "fallback") != 0 &&
+         strcmp(status->connection, "offline") != 0)) {
+        ESP_LOGE(TAG, "Invalid main status or API configuration");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    char *path = device_status_path(config->device_id);
+    cJSON *body = cJSON_CreateObject();
+    if (!path || !body) {
+        free(path);
+        cJSON_Delete(body);
+        return ESP_ERR_NO_MEM;
+    }
+    if (!cJSON_AddStringToObject(body, "dispenserId", config->device_id) ||
+        !cJSON_AddStringToObject(body, "timestamp", status->timestamp) ||
+        !cJSON_AddStringToObject(body, "connection", status->connection) ||
+        !cJSON_AddStringToObject(body, "fault", status->fault)) {
+        free(path);
+        cJSON_Delete(body);
+        return ESP_ERR_NO_MEM;
+    }
+    char *json = cJSON_PrintUnformatted(body);
+    cJSON_Delete(body);
+    if (!json) {
+        free(path);
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON *response = NULL;
+    esp_err_t err = request_json(config, path, true, json, &response, http_status);
+    free(path);
+    cJSON_free(json);
+    if (err == ESP_OK) {
+        const cJSON *result = cJSON_GetObjectItemCaseSensitive(response, "result");
+        if (!cJSON_IsString(result) || !result->valuestring || strcmp(result->valuestring, "applied") != 0) {
+            ESP_LOGE(TAG, "Status was not applied: %s",
+                     cJSON_IsString(result) && result->valuestring ? result->valuestring : "invalid response");
+            err = ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    cJSON_Delete(response);
     return err;
 }

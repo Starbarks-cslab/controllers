@@ -7,6 +7,8 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
 | `module-controller/` | One per capsule flavor: load cell, servo, IR sensor | ESP32-C3 (4 MB flash) |
 
+Using UTC synchronization from `pool.ntp.org`
+
 ## Prerequisites
 
 - ESP-IDF v6.1, installed with the [ESP-IDF Installation Manager](https://docs.espressif.com/projects/idf-im-ui/en/latest/). It brings the compilers for both chips, CMake, Ninja, Python and esptool. FreeRTOS is part of ESP-IDF.

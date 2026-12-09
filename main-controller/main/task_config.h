@@ -25,6 +25,12 @@
 #define DATA_DISPATCHER_STACK       4096
 #define DATA_DISPATCHER_CORE        0
 
+/* Machine status publishing (periodic) */
+#define STATUS_PUBLISH_PRIORITY     4
+#define STATUS_PUBLISH_STACK        8192
+#define STATUS_PUBLISH_CORE         0
+#define STATUS_PUBLISH_PERIOD_MS    30000
+
 /* S3-03 Service Dispatcher (aperiodic) */
 #define SERVICE_DISPATCHER_PRIORITY 4
 #define SERVICE_DISPATCHER_STACK    4096

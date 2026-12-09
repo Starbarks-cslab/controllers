@@ -10,6 +10,8 @@
 
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
+#include "service/service.h"
+#include "service/time_sync.h"
 #include "task_config.h"
 #include "tasks.h"
 #include "wifi/wifi.h"
@@ -78,7 +80,17 @@ void app_main(void)
         report_startup_failure("Identity setup failed", err);
         return;
     }
+    err = service_init();
+    if (err != ESP_OK) {
+        report_startup_failure("Service setup failed", err);
+        return;
+    }
     if (!start_network()) return;
+    err = time_sync_init();
+    if (err != ESP_OK) {
+        report_startup_failure("Time sync setup failed", err);
+        return;
+    }
 
     start_task(machine_identity_task, "identity", IDENTITY_STACK, IDENTITY_PRIORITY, IDENTITY_CORE);
     machine_identity_wait_ready();
@@ -92,5 +104,6 @@ void app_main(void)
     start_task(data_dispatcher_task, "data_dispatch", DATA_DISPATCHER_STACK, DATA_DISPATCHER_PRIORITY, DATA_DISPATCHER_CORE);
     start_task(service_dispatcher_task, "service_dispatch", SERVICE_DISPATCHER_STACK, SERVICE_DISPATCHER_PRIORITY, SERVICE_DISPATCHER_CORE);
     start_task(module_receiver_task, "module_receiver", MODULE_RECEIVER_STACK, MODULE_RECEIVER_PRIORITY, MODULE_RECEIVER_CORE);
+    start_task(status_publishing_task, "status_publish", STATUS_PUBLISH_STACK, STATUS_PUBLISH_PRIORITY, STATUS_PUBLISH_CORE);
     ESP_ERROR_CHECK(machine_state_send_event(MACHINE_EVENT_BOOT_COMPLETE));
 }

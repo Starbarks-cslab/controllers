@@ -53,4 +53,5 @@ void data_dispatcher_task(void *arg);
 void service_dispatcher_task(void *arg);
 void module_receiver_task(void *arg);
 void status_logging_task(void *arg);
+void status_publishing_task(void *arg);
 void self_test_task(void *arg);

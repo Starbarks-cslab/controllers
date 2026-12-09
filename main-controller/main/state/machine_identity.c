@@ -5,32 +5,16 @@
 #include "freertos/task.h"
 
 #include "esp_log.h"
-#include "sdkconfig.h"
 
 #include "machine_state.h"
 #include "service/service.h"
 #include "task_config.h"
-#include "tunnel/reverse_test_tunnel.h"
 #include "wifi/wifi.h"
 
 static const char *TAG = "machine_identity";
 static SemaphoreHandle_t identity_lock;
 static SemaphoreHandle_t identity_ready;
 static machine_snapshot_t *current;
-
-static const api_client_config_t api_config = {
-#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-    .base_url = "http://127.0.0.1:18081",
-#else
-    .base_url = CONFIG_MACHINE_API_BASE_URL,
-#endif
-    .device_id = "demo-dispenser",
-    .device_key = "demo-device-key-32-chars-0123456789",
-    .server_cert_pem = NULL,
-#ifdef CONFIG_MACHINE_ALLOW_INSECURE_HTTP
-    .allow_insecure_http_for_development = true,
-#endif
-};
 
 esp_err_t machine_identity_init(void)
 {
@@ -72,22 +56,8 @@ void machine_identity_release(void)
 
 static esp_err_t refresh_identity(int *status)
 {
-#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-    esp_err_t err = reverse_test_tunnel_start();
-    if (err != ESP_OK) return err;
-#endif
-
     machine_snapshot_t *snapshot = NULL;
-
-#ifndef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-    esp_err_t err;
-#endif
-
-    err = get_machine_snapshot(&snapshot, status, &api_config);
-
-#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-    reverse_test_tunnel_wait_closed();
-#endif
+    esp_err_t err = get_machine_snapshot(&snapshot, status);
 
     if (err != ESP_OK) 
         return err;
@@ -98,7 +68,7 @@ static esp_err_t refresh_identity(int *status)
     machine_identity_release();
     machine_snapshot_delete(old);
 
-    ESP_LOGI(TAG, "Updated configuration for %s with %u expected modules", api_config.device_id, (unsigned)snapshot->module_count);
+    ESP_LOGI(TAG, "Updated configuration for %s with %u expected modules", snapshot->device.device_id, (unsigned)snapshot->module_count);
     return ESP_OK;
 }
 
