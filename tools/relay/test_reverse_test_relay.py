@@ -2,8 +2,9 @@ import queue
 import socket
 import threading
 import unittest
+from unittest.mock import MagicMock, call, patch
 
-from reverse_test_relay import relay_streams
+from reverse_test_relay import main, relay_streams
 
 
 class ReverseTestRelayTests(unittest.TestCase):
@@ -49,6 +50,43 @@ class ReverseTestRelayTests(unittest.TestCase):
 
     def test_closed_before_response_fails(self):
         self.assertEqual(self.run_relay([]), 1)
+
+    @patch("reverse_test_relay.time.sleep")
+    @patch("reverse_test_relay.relay_streams", side_effect=[1, 0])
+    @patch("reverse_test_relay.socket.create_connection")
+    def test_continues_after_failed_request(self, connect, relay_streams_mock, sleep):
+        first_relay, second_relay = MagicMock(), MagicMock()
+        first_relay.recv.return_value = b"first"
+        second_relay.recv.return_value = b"second"
+        first_upstream, second_upstream = MagicMock(), MagicMock()
+        connect.side_effect = [
+            ConnectionRefusedError(), first_relay, first_upstream,
+            second_relay, second_upstream, KeyboardInterrupt(),
+        ]
+        with patch("sys.argv", ["relay", "127.0.0.1"]), self.assertRaises(KeyboardInterrupt):
+            main()
+
+        self.assertEqual(relay_streams_mock.call_args_list, [
+            call(first_relay, first_upstream.__enter__(), b"first"),
+            call(second_relay, second_upstream.__enter__(), b"second"),
+        ])
+        sleep.assert_called_once_with(0.25)
+
+    @patch("reverse_test_relay.time.sleep")
+    @patch("reverse_test_relay.relay_streams")
+    @patch("reverse_test_relay.socket.create_connection")
+    def test_recovers_after_upstream_connection_failure(self, connect, relay_streams_mock, sleep):
+        first_relay, second_relay = MagicMock(), MagicMock()
+        first_relay.recv.return_value = b"first"
+        second_relay.recv.return_value = b"second"
+        upstream = MagicMock()
+        connect.side_effect = [first_relay, OSError("server unavailable"),
+                               second_relay, upstream, KeyboardInterrupt()]
+        with patch("sys.argv", ["relay", "127.0.0.1"]), self.assertRaises(KeyboardInterrupt):
+            main()
+
+        relay_streams_mock.assert_called_once_with(second_relay, upstream.__enter__(), b"second")
+        sleep.assert_called_once_with(0.25)
 
 
 if __name__ == "__main__":

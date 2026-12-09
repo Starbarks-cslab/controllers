@@ -1,5 +1,7 @@
 idf_component_register(SRCS "main.c"
                             "state/machine_state.c"
+                            "state/machine_identity.c"
+                            "state/user_auth.c"
                             "tunnel/reverse_test_tunnel.c"
                             "modes/working/user_input.c"
                             "modes/working/data_dispatcher.c"
@@ -9,5 +11,7 @@ idf_component_register(SRCS "main.c"
                             "modes/idle/self_test.c"
                             "modes/maintenance/maintenance.c"
                             "service/service.c"
+                            "service/api_client.c"
+                            "service/machine_snapshot.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES common esp_driver_gpio)
+                       PRIV_REQUIRES common esp_driver_gpio esp_http_client)

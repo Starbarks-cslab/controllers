@@ -5,8 +5,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
-#include "api/machine_snapshot.h"
-
 typedef enum {
     INPUT_CARD,
     INPUT_ENCODER,
@@ -49,8 +47,6 @@ extern QueueHandle_t user_input_queue;
 extern QueueHandle_t data_queue;
 extern QueueHandle_t service_queue;
 extern QueueHandle_t module_queue;
-
-extern const machine_snapshot_t *machine_snapshot;
 
 void user_input_task(void *arg);
 void data_dispatcher_task(void *arg);

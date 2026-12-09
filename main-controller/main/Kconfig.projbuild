@@ -17,11 +17,11 @@ config MACHINE_ALLOW_INSECURE_HTTP
     default y
 
 config MACHINE_REVERSE_TEST_TUNNEL
-    bool "Use reverse TCP tunnel for startup testing"
-    depends on MACHINE_ALLOW_INSECURE_HTTP
+    bool "Use reverse TCP tunnel for API testing"
+    depends on MACHINE_ALLOW_INSECURE_HTTP && LWIP_SO_REUSE
     default n
     help
-        Accept a connection on the Wi-Fi network for the startup API request.
+        Accept a connection on the Wi-Fi network for each API request.
         This is unencrypted and unauthenticated. Use only with demo credentials
         on a trusted network, and disable it after testing.
 

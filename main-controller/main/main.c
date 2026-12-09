@@ -8,19 +8,13 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 
+#include "state/machine_identity.h"
 #include "state/machine_state.h"
-#include "tunnel/reverse_test_tunnel.h"
 #include "task_config.h"
 #include "tasks.h"
-#include "service/service.h"
 #include "wifi/wifi.h"
 
 static const char* TAG = "main";
-
-static const char* WHOAMI = "demo-dispenser";
-static const char* DEVICE_KEY = "demo-device-key-32-chars-0123456789";
-
-const machine_snapshot_t *machine_snapshot;
 
 QueueHandle_t user_input_queue;
 QueueHandle_t data_queue;
@@ -53,6 +47,22 @@ static void report_startup_failure(const char *description, esp_err_t err)
     ESP_ERROR_CHECK(machine_state_report_failure(reason));
 }
 
+static bool start_network(void)
+{
+    esp_err_t err = connect_wifi(CONFIG_MACHINE_WIFI_SSID, CONFIG_MACHINE_WIFI_PASSWORD);
+    if (err != ESP_OK && !wifi_station_is_started()) {
+        ESP_LOGE(TAG, "Wi-Fi setup failed: %s", esp_err_to_name(err));
+        report_startup_failure("Wi-Fi setup failed", err);
+        return false;
+    }
+
+    start_task(self_test_task, "self_test", SELF_TEST_STACK, SELF_TEST_PRIORITY, SELF_TEST_CORE);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi connection failed: %s; waiting for recovery", esp_err_to_name(err));
+    }
+    return true;
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "main controller starting");
@@ -63,50 +73,15 @@ void app_main(void)
     start_task(machine_state_task, "machine_state", MACHINE_STATE_STACK, MACHINE_STATE_PRIORITY, tskNO_AFFINITY);
     start_task(status_logging_task, "status_logging", STATUS_LOGGING_STACK, STATUS_LOGGING_PRIORITY, STATUS_LOGGING_CORE);
 
-    esp_err_t err = connect_wifi(CONFIG_MACHINE_WIFI_SSID, CONFIG_MACHINE_WIFI_PASSWORD);
+    esp_err_t err = machine_identity_init();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Wi-Fi setup failed: %s", esp_err_to_name(err));
-        report_startup_failure("Wi-Fi setup failed", err);
+        report_startup_failure("Identity setup failed", err);
         return;
     }
+    if (!start_network()) return;
 
-    start_task(self_test_task, "self_test", SELF_TEST_STACK, SELF_TEST_PRIORITY, SELF_TEST_CORE);
-
-#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-    err = reverse_test_tunnel_start();
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot start reverse test tunnel: %s", esp_err_to_name(err));
-        report_startup_failure("Test tunnel failed", err);
-        return;
-    }
-#endif
-
-    api_client_config_t api_client_conf = {
-#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
-        .base_url = "http://127.0.0.1:18081",
-#else
-        .base_url = CONFIG_MACHINE_API_BASE_URL,
-#endif
-        .device_id = WHOAMI,
-        .device_key = DEVICE_KEY,
-        .server_cert_pem = NULL,
-#ifdef CONFIG_MACHINE_ALLOW_INSECURE_HTTP
-        .allow_insecure_http_for_development = true,
-#endif
-    };
-
-    machine_snapshot_t *snapshot = NULL;
-    int status = 0;
-    err = get_machine_snapshot(&snapshot, &status, &api_client_conf);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot load machine configuration: %s (HTTP %d)", esp_err_to_name(err), status);
-        report_startup_failure("Configuration load failed", err);
-        return;
-    }
-    machine_snapshot = snapshot;
-
-    ESP_LOGI(TAG, "Loaded configuration for %s with %u expected modules", WHOAMI, (unsigned)machine_snapshot->module_count);
-    ESP_LOGI(TAG, "Machine configuration loaded successfully");
+    start_task(machine_identity_task, "identity", IDENTITY_STACK, IDENTITY_PRIORITY, IDENTITY_CORE);
+    machine_identity_wait_ready();
 
     user_input_queue = create_queue(sizeof(input_event_t));
     data_queue = create_queue(sizeof(module_status_t));

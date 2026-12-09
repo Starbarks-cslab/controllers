@@ -30,6 +30,7 @@ typedef enum {
 
 typedef struct {
     bool failure;
+    bool recovery;
     machine_event_t event;
     char reason[MACHINE_STATE_REASON_SIZE];
 } machine_state_message_t;
@@ -40,4 +41,5 @@ void machine_state_task(void *arg);
 machine_state_snapshot_t machine_state_get(void);
 esp_err_t machine_state_send_event(machine_event_t event);
 esp_err_t machine_state_report_failure(const char *reason);
+esp_err_t machine_state_report_recovery(const char *reason);
 const char *machine_state_name(machine_state_t state);

@@ -28,7 +28,7 @@ make ports
 Networking laternative for local development
 
 In the main controller's `idf.py menuconfig`, enable Allow HTTP for local
-development and Use reverse TCP tunnel for startup testing, then flash.
+development and Use reverse TCP tunnel for API testing, then flash.
 
 With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi,
 run `make relay ESP_IP=<ESP-IP>`.

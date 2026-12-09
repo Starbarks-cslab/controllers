@@ -8,6 +8,13 @@
 #define MACHINE_STATE_PRIORITY      7
 #define MACHINE_STATE_STACK         4096
 
+/* Identity refresh (periodic) */
+#define IDENTITY_PRIORITY           3
+#define IDENTITY_STACK              8192
+#define IDENTITY_CORE               0
+#define IDENTITY_REFRESH_PERIOD_MS  60000
+#define IDENTITY_RETRY_PERIOD_MS    10000
+
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6
 #define USER_INPUT_STACK            4096
