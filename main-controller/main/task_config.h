@@ -1,16 +1,12 @@
+/** 
+ * @brief Task parameters for the main controller 
+ * @file task_config.h
+ */
 #pragma once
 
-/*
- * Task parameters for the main controller (ESP32-S3, dual core).
- *
- * PLACEHOLDERS: the report defines the tasks and whether each one is periodic
- * or aperiodic, but not their priorities, stack sizes, periods or cores.
- * Replace these values once the scheduling analysis exists.
- *
- * Stack sizes are in bytes. Higher number = higher priority.
- * Core 0 also runs the Wi-Fi and BLE stacks, so the communication tasks sit
- * there and the rest on core 1.
- */
+/* Controller state machine */
+#define MACHINE_STATE_PRIORITY      7
+#define MACHINE_STATE_STACK         4096
 
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6

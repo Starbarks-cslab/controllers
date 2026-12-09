@@ -1,4 +1,7 @@
-/* S3-04 Module Receiver: receives data from the modules over BLE. */
+/**
+ * @brief Module Receiver task for receiving data from the modules over BLE.
+ * @file module_receiver.c
+ */
 
 #include <inttypes.h>
 
