@@ -8,15 +8,6 @@
 #include "api/machine_snapshot.h"
 
 typedef enum {
-    BOOTING,
-    BROKEN, ///< Mismatched configuration with the server
-    OUT_OF_ORDER, ///< Module is out of order (no wifi, for example)
-    IDLE,
-    WORKING,
-    MAINTENANCE
-} module_state_t;
-
-typedef enum {
     INPUT_CARD,
     INPUT_ENCODER,
     INPUT_OK,

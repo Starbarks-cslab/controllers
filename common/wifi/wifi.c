@@ -29,10 +29,16 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *disconnected = data;
         ESP_LOGE(TAG, "Wi-Fi disconnected (reason %u)", (unsigned)disconnected->reason);
+        xEventGroupClearBits(events, WIFI_CONNECTED_BIT);
         xEventGroupSetBits(events, WIFI_FAILED_BIT);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         xEventGroupSetBits(events, WIFI_CONNECTED_BIT);
     }
+}
+
+bool wifi_is_connected(void)
+{
+    return events != NULL && (xEventGroupGetBits(events) & WIFI_CONNECTED_BIT) != 0;
 }
 
 esp_err_t connect_wifi(const char *ssid, const char *password)

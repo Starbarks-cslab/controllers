@@ -4,6 +4,10 @@
  */
 #pragma once
 
+/* Controller state machine */
+#define MACHINE_STATE_PRIORITY      7
+#define MACHINE_STATE_STACK         4096
+
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6
 #define USER_INPUT_STACK            4096
