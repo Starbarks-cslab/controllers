@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "esp_log.h"
-#include "machine_identity.h"
 #include "wifi/wifi.h"
 
 static const char *TAG = "machine_state";
@@ -38,7 +37,6 @@ void machine_state_task(void *arg)
     (void)arg;
     machine_state_message_t message;
     machine_state_t recovery_state = MACHINE_BOOTING;
-    bool identity_failure = false;
     for (;;) {
 
         if (xQueueReceive(machine_state_queue, &message, portMAX_DELAY) != pdTRUE) {
@@ -49,18 +47,12 @@ void machine_state_task(void *arg)
         bool accepted = true;
         if (message.failure) {
             bool wifi_failure = strcmp(message.reason, WIFI_DISCONNECTED_REASON) == 0;
-            bool identity_failed = strcmp(message.reason, MACHINE_IDENTITY_FAILURE_REASON) == 0;
             
             if (wifi_failure && wifi_is_connected())
                 continue;
             
-            if (identity_failed) 
-                identity_failure = true;
-            
             if (next.state == MACHINE_OUT_OF_SERVICE) {
-                if (wifi_failure ||
-                    (strcmp(next.reason, WIFI_DISCONNECTED_REASON) != 0 &&
-                     (identity_failed || strcmp(next.reason, MACHINE_IDENTITY_FAILURE_REASON) != 0)))
+                if (wifi_failure || strcmp(next.reason, WIFI_DISCONNECTED_REASON) != 0)
                     continue;
             } else {
                 recovery_state = next.state == MACHINE_WORKING ? MACHINE_IDLE : next.state;
@@ -69,20 +61,11 @@ void machine_state_task(void *arg)
             memcpy(next.reason, message.reason, sizeof(next.reason));
             
         } else if (message.recovery) {
-            bool identity_recovered = strcmp(message.reason, MACHINE_IDENTITY_FAILURE_REASON) == 0;
-            if (identity_recovered) {
-                if (!wifi_is_connected()) continue;
-                identity_failure = false;
-            }
             if (next.state != MACHINE_OUT_OF_SERVICE || strcmp(next.reason, message.reason) != 0 ||
                 !wifi_is_connected())
                 continue;
-            if (identity_failure) {
-                strcpy(next.reason, MACHINE_IDENTITY_FAILURE_REASON);
-            } else {
-                next.state = recovery_state;
-                next.reason[0] = '\0';
-            }
+            next.state = recovery_state;
+            next.reason[0] = '\0';
         } else {
             switch (message.event) {
             case MACHINE_EVENT_BOOT_COMPLETE:

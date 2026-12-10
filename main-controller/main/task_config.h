@@ -8,33 +8,22 @@
 #define MACHINE_STATE_PRIORITY      7
 #define MACHINE_STATE_STACK         4096
 
-/* Identity refresh (periodic) */
-#define IDENTITY_PRIORITY           3
-#define IDENTITY_STACK              8192
-#define IDENTITY_CORE               0
-#define IDENTITY_REFRESH_PERIOD_MS  60000
-#define IDENTITY_RETRY_PERIOD_MS    10000
-
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6
-#define USER_INPUT_STACK            4096
+#define USER_INPUT_STACK            8192
 #define USER_INPUT_CORE             1
+
+/* Development serial input */
+#define MOCK_INPUT_PRIORITY         5
+#define MOCK_INPUT_STACK            4096
+#define MOCK_INPUT_CORE             1
 
 /* S3-02 Data Dispatcher (aperiodic) */
 #define DATA_DISPATCHER_PRIORITY    4
-#define DATA_DISPATCHER_STACK       4096
+#define DATA_DISPATCHER_STACK       8192
 #define DATA_DISPATCHER_CORE        0
 
-/* Machine status publishing (periodic) */
-#define STATUS_PUBLISH_PRIORITY     4
-#define STATUS_PUBLISH_STACK        8192
-#define STATUS_PUBLISH_CORE         0
-#define STATUS_PUBLISH_PERIOD_MS    30000
-
-/* S3-03 Service Dispatcher (aperiodic) */
-#define SERVICE_DISPATCHER_PRIORITY 4
-#define SERVICE_DISPATCHER_STACK    4096
-#define SERVICE_DISPATCHER_CORE     0
+#define MACHINE_STATUS_REPORT_PERIOD_MS 30000
 
 /* S3-04 Module Receiver (aperiodic) */
 #define MODULE_RECEIVER_PRIORITY    5

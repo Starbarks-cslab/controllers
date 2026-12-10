@@ -9,12 +9,14 @@
 
 #include "esp_log.h"
 
+#include "ble/ble.h"
 #include "state/machine_state.h"
 #include "task_config.h"
 #include "tasks.h"
 #include "wifi/wifi.h"
 
 static const char *TAG = "S3-06 self_test";
+static const char *BLE_SCAN_FAILED_REASON = "BLE scan unavailable";
 
 void self_test_task(void *arg)
 {
@@ -46,8 +48,26 @@ void self_test_task(void *arg)
                 ESP_LOGE(TAG, "Cannot report Wi-Fi recovery: %s", esp_err_to_name(err));
             }
         }
-        
-        /* TODO: check the remaining peripherals. */
+
+        if (wifi_is_connected()) {
+            snapshot = machine_state_get();
+            if (!ble_is_ready()) {
+                if (snapshot.state != MACHINE_OUT_OF_SERVICE) {
+                    ESP_LOGE(TAG, "BLE self-test failed");
+                    esp_err_t err = machine_state_report_failure(BLE_SCAN_FAILED_REASON);
+                    if (err != ESP_OK) {
+                        ESP_LOGE(TAG, "Cannot report BLE failure: %s", esp_err_to_name(err));
+                    }
+                }
+            } else if (snapshot.state == MACHINE_OUT_OF_SERVICE &&
+                       strcmp(snapshot.reason, BLE_SCAN_FAILED_REASON) == 0) {
+                esp_err_t err = machine_state_report_recovery(BLE_SCAN_FAILED_REASON);
+                if (err != ESP_OK) {
+                    ESP_LOGE(TAG, "Cannot report BLE recovery: %s", esp_err_to_name(err));
+                }
+            }
+        }
+
         xTaskDelayUntil(&last_wake, pdMS_TO_TICKS(SELF_TEST_PERIOD_MS));
     }
 }

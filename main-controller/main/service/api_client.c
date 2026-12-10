@@ -1,12 +1,14 @@
 #include "api_client.h"
 
 #include <stdbool.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "state/user_auth.h"
 
 #define API_MAX_BASE_URL_LENGTH 512
 #define API_MAX_DEVICE_ID_LENGTH 256
@@ -90,8 +92,26 @@ static char *device_status_path(const char *device_id)
     return path;
 }
 
+static char *module_status_path(const char *device_id, const char *module_id)
+{
+    char *device = encode_device_id(device_id);
+    char *module = encode_device_id(module_id);
+    if (!device || !module) {
+        free(device);
+        free(module);
+        return NULL;
+    }
+    const char *format = "/api/v1/realtime/devices/%s/modules/%s/status";
+    size_t size = strlen(format) + strlen(device) + strlen(module) + 1;
+    char *path = malloc(size);
+    if (path) snprintf(path, size, format, device, module);
+    free(device);
+    free(module);
+    return path;
+}
+
 static esp_err_t request_json(const api_client_config_t *config, const char *path,
-                              bool authenticated, const char *request_body,
+                              const char *header_name, const char *header_value, const char *request_body,
                               cJSON **response, int *http_status)
 {
     size_t base_length = strlen(config->base_url);
@@ -126,8 +146,8 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     }
 
     esp_err_t err = ESP_OK;
-    if (authenticated) {
-        err = esp_http_client_set_header(client, "X-Device-Key", config->device_key);
+    if (header_name) {
+        err = esp_http_client_set_header(client, header_name, header_value);
     }
     if (err == ESP_OK && request_body != NULL) {
         err = esp_http_client_set_method(client, HTTP_METHOD_POST);
@@ -193,7 +213,7 @@ esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **res
 
     char *path = device_status_path(config->device_id);
     if (!path) return ESP_ERR_NO_MEM;
-    esp_err_t err = request_json(config, path, true, NULL, response, http_status);
+    esp_err_t err = request_json(config, path, "X-Device-Key", config->device_key, NULL, response, http_status);
     free(path);
     if (err == ESP_OK &&
         (!cJSON_IsObject(*response) ||
@@ -221,7 +241,7 @@ esp_err_t api_get_flavors(const api_client_config_t *config,
         return ESP_ERR_INVALID_ARG;
     }
 
-    esp_err_t err = request_json(config, "/api/v1/flavors", false, NULL, response, http_status);
+    esp_err_t err = request_json(config, "/api/v1/flavors", NULL, NULL, NULL, response, http_status);
     if (err == ESP_OK && (!cJSON_IsObject(*response) || !cJSON_IsArray(cJSON_GetObjectItemCaseSensitive(*response, "items")))) {
         ESP_LOGE(TAG, "Invalid flavors response");
         cJSON_Delete(*response);
@@ -266,7 +286,7 @@ esp_err_t api_post_main_status(const api_client_config_t *config, const api_main
         return ESP_ERR_NO_MEM;
     }
     cJSON *response = NULL;
-    esp_err_t err = request_json(config, path, true, json, &response, http_status);
+    esp_err_t err = request_json(config, path, "X-Device-Key", config->device_key, json, &response, http_status);
     free(path);
     cJSON_free(json);
     if (err == ESP_OK) {
@@ -275,6 +295,73 @@ esp_err_t api_post_main_status(const api_client_config_t *config, const api_main
             ESP_LOGE(TAG, "Status was not applied: %s",
                      cJSON_IsString(result) && result->valuestring ? result->valuestring : "invalid response");
             err = ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    cJSON_Delete(response);
+    return err;
+}
+
+esp_err_t api_post_module_status(const api_client_config_t *config, const module_status_t *status,
+                                 const char *flavor_id, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config) || !valid_device_key(config->device_key) ||
+        !config->device_id || !*config->device_id ||
+        strlen(config->device_id) > API_MAX_DEVICE_ID_LENGTH || !status ||
+        strcmp(config->device_id, status->dispenser_id) != 0 || !*status->module_id) {
+        ESP_LOGE(TAG, "Invalid module status or API configuration");
+        return ESP_ERR_INVALID_ARG;
+    }
+    char *json = NULL;
+    esp_err_t err = module_status_to_server_json(status, flavor_id, &json);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot encode module status: %s", esp_err_to_name(err));
+        return err;
+    }
+    char *path = module_status_path(config->device_id, status->module_id);
+    if (!path) {
+        cJSON_free(json);
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON *response = NULL;
+    err = request_json(config, path, "X-Device-Key", config->device_key, json, &response, http_status);
+    free(path);
+    cJSON_free(json);
+    if (err == ESP_OK) {
+        const cJSON *result = cJSON_GetObjectItemCaseSensitive(response, "result");
+        if (!cJSON_IsString(result) ||
+            (strcmp(result->valuestring, "applied") != 0 &&
+             strcmp(result->valuestring, "stale") != 0)) {
+            ESP_LOGE(TAG, "Invalid module-status result");
+            err = ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    cJSON_Delete(response);
+    return err;
+}
+
+esp_err_t api_authenticate_card(const api_client_config_t *config, const char *card_identifier,
+                                int64_t *remaining_capsules, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config) || !user_auth_valid_card_identifier(card_identifier) || !remaining_capsules) {
+        ESP_LOGE(TAG, "Invalid card or API configuration");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    cJSON *response = NULL;
+    esp_err_t err = request_json(config, "/api/v1/users/me/budget", "X-Card-Identifier",
+                                 card_identifier, NULL, &response, http_status);
+    if (err == ESP_OK) {
+        const cJSON *budget = cJSON_GetObjectItemCaseSensitive(response, "remainingCapsules");
+        if (!cJSON_IsObject(response) || !cJSON_IsNumber(budget) ||
+            !isfinite(budget->valuedouble) || budget->valuedouble < 0 ||
+            budget->valuedouble > 9007199254740991.0 ||
+            floor(budget->valuedouble) != budget->valuedouble) {
+            ESP_LOGE(TAG, "Invalid authentication response");
+            err = ESP_ERR_INVALID_RESPONSE;
+        } else {
+            *remaining_capsules = (int64_t)budget->valuedouble;
         }
     }
     cJSON_Delete(response);

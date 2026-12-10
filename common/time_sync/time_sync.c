@@ -1,4 +1,4 @@
-#include "time_sync.h"
+#include "time_sync/time_sync.h"
 
 #include <stdbool.h>
 #include <stdatomic.h>

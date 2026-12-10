@@ -1,10 +1,8 @@
 idf_component_register(SRCS "main.c"
-                            "working/sensors.c"
-                            "working/dispenser.c"
-                            "working/check_dispenser.c"
-                            "idle/self_test.c"
-                            "maintenance/maintenance.c"
-                            "maintenance/seven_segment.c"
-                            "maintenance/test_servo.c"
+                            "status/module_status.c"
+                            "modes/working/sensors.c"
+                            "modes/working/dispenser.c"
+                            "modes/working/check_dispenser.c"
+                            "modes/idle/self_test.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES common esp_driver_gpio esp_driver_ledc esp_adc)
+                       PRIV_REQUIRES common bt)

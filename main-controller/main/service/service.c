@@ -1,12 +1,18 @@
 #include "service.h"
 
 #include <string.h>
+#include <stdlib.h>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "sdkconfig.h"
 #include "tunnel/reverse_test_tunnel.h"
+#include "mqtt/mqtt.h"
+#include "state/machine_identity.h"
+#include "state/machine_state.h"
+#include "time_sync/time_sync.h"
+#include "wifi/wifi.h"
 
 static const char *TAG = "service";
 static SemaphoreHandle_t request_lock;
@@ -29,6 +35,11 @@ esp_err_t service_init(void)
     if (request_lock != NULL) return ESP_ERR_INVALID_STATE;
     request_lock = xSemaphoreCreateMutex();
     return request_lock ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+const char *service_device_id(void)
+{
+    return api_config.device_id;
 }
 
 static esp_err_t begin_request(void)
@@ -87,6 +98,110 @@ esp_err_t publish_machine_status(const api_main_status_t *status, int *http_stat
     esp_err_t err = begin_request();
     if (err != ESP_OK) return err;
     err = api_post_main_status(&api_config, status, http_status);
+    end_request();
+    return err;
+}
+
+void report_machine_status(void)
+{
+    if (!wifi_is_connected()) {
+        ESP_LOGW(TAG, "Cannot report machine status while Wi-Fi is disconnected");
+        return;
+    }
+    char timestamp[21];
+    esp_err_t err = time_sync_utc(timestamp, sizeof(timestamp));
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Cannot obtain synchronized UTC time: %s", esp_err_to_name(err));
+        return;
+    }
+    machine_state_snapshot_t snapshot = machine_state_get();
+    const char *fault = "none";
+    if (snapshot.state == MACHINE_OUT_OF_SERVICE) {
+        fault = snapshot.reason[0] ? snapshot.reason : "out of service";
+    } else if (snapshot.state == MACHINE_BOOTING || snapshot.state == MACHINE_MAINTENANCE) {
+        fault = machine_state_name(snapshot.state);
+    }
+    const api_main_status_t status = {
+        .timestamp = timestamp,
+        .connection = "primary",
+        .fault = fault,
+    };
+    err = mqtt_publish_main_status(service_device_id(), status.timestamp, status.connection, status.fault);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot publish main status over MQTT: %s", esp_err_to_name(err));
+    }
+    int http_status = 0;
+    err = publish_machine_status(&status, &http_status);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot report machine status: %s (HTTP %d)",
+                 esp_err_to_name(err), http_status);
+    }
+}
+
+void report_module_status(const module_status_t *status)
+{
+    const machine_snapshot_t *snapshot = machine_identity_acquire();
+    if (snapshot == NULL) {
+        machine_identity_release();
+        int http_status = 0;
+        esp_err_t err = machine_identity_refresh(&http_status);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Cannot obtain module configuration: %s (HTTP %d)",
+                     esp_err_to_name(err), http_status);
+            return;
+        }
+        snapshot = machine_identity_acquire();
+    }
+    char *flavor_id = NULL;
+    bool found = false;
+    if (snapshot != NULL) {
+        for (size_t i = 0; i < snapshot->module_count; ++i) {
+            const machine_module_t *module = &snapshot->modules[i];
+            if (strcmp(module->module_id, status->module_id) == 0) {
+                found = true;
+                flavor_id = strdup(module->flavor_id);
+                break;
+            }
+        }
+    }
+    machine_identity_release();
+    if (flavor_id == NULL) {
+        if (found) {
+            ESP_LOGE(TAG, "Cannot allocate module flavor");
+        } else {
+            ESP_LOGW(TAG, "No registered flavor for module %s; status not published",
+                     status->module_id);
+        }
+        return;
+    }
+    esp_err_t err = mqtt_publish_module_status(status, flavor_id);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot publish module %s over MQTT: %s",
+                 status->module_id, esp_err_to_name(err));
+    }
+    int http_status = 0;
+    if (wifi_is_connected()) {
+        err = begin_request();
+        if (err == ESP_OK) {
+            err = api_post_module_status(&api_config, status, flavor_id, &http_status);
+            end_request();
+        }
+    } else {
+        err = ESP_ERR_INVALID_STATE;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot publish module %s over REST: %s (HTTP %d)",
+                 status->module_id, esp_err_to_name(err), http_status);
+    }
+    free(flavor_id);
+}
+
+esp_err_t authenticate_card(const char *card_identifier, int64_t *remaining_capsules, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    esp_err_t err = begin_request();
+    if (err != ESP_OK) return err;
+    err = api_authenticate_card(&api_config, card_identifier, remaining_capsules, http_status);
     end_request();
     return err;
 }

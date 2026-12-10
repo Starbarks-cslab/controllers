@@ -8,6 +8,10 @@ config MACHINE_WIFI_PASSWORD
     string "Wi-Fi password"
     default "plplplpl"
 
+config MACHINE_MQTT_BROKER_URI
+    string "MQTT broker URI"
+    default "mqtt://10.155.106.85:1883"
+
 config MACHINE_API_BASE_URL
     string "Machine API base URL"
     default "http://10.155.106.85:18080"
@@ -24,5 +28,14 @@ config MACHINE_REVERSE_TEST_TUNNEL
         Accept a connection on the Wi-Fi network for each API request.
         This is unencrypted and unauthenticated. Use only with demo credentials
         on a trusted network, and disable it after testing.
+
+endmenu
+
+menu "Main controller development"
+
+config MACHINE_MOCK_INPUT
+    bool "Enable serial mock user input"
+    depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG
+    default n
 
 endmenu

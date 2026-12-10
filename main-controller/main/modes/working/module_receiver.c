@@ -3,24 +3,39 @@
  * @file module_receiver.c
  */
 
-#include <inttypes.h>
+#include <string.h>
 
 #include "esp_log.h"
 
+#include "ble/ble.h"
+#include "service/service.h"
 #include "tasks.h"
 
 static const char *TAG = "S3-04 module_receiver";
 
 void module_receiver_task(void *arg)
 {
-    module_status_t status;
+    (void)arg;
+    ble_module_message_t message;
 
     ESP_LOGI(TAG, "started, waiting for module data");
     for (;;) {
-        /* TODO: the BLE indication callback posts to this queue. */
-        xQueueReceive(module_queue, &status, portMAX_DELAY);
-        ESP_LOGI(TAG, "module=%u weight=%" PRId32 " g stock=%u",
-                 status.module_id, status.weight_grams, status.stock);
+        xQueueReceive(module_queue, &message, portMAX_DELAY);
+        ESP_LOGI(TAG, "Received BLE module status: %.*s", (int)message.length, message.json);
+        module_status_t status;
+        esp_err_t err = module_status_parse(message.json, message.length, &status);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Invalid BLE module status: %s", esp_err_to_name(err));
+            continue;
+        }
+        if (strcmp(status.dispenser_id, service_device_id()) != 0) {
+            ESP_LOGW(TAG, "Ignoring module %s belonging to dispenser %s",
+                     status.module_id, status.dispenser_id);
+            continue;
+        }
+        ESP_LOGI(TAG, "module=%s weight=%.3f g state=%s ir=%s fault=%s",
+                 status.module_id, status.weight_grams, status.state,
+                 status.ir_detected ? "true" : "false", status.fault);
 
         /* Hand the status on for publishing; drop it if the queue is full. */
         if (xQueueSend(data_queue, &status, 0) != pdTRUE) {

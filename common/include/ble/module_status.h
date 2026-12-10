@@ -1,0 +1,22 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "esp_err.h"
+
+#define MODULE_STATUS_JSON_SIZE 512
+
+typedef struct {
+    char dispenser_id[33];
+    char module_id[33];
+    char timestamp[21];
+    char state[32];
+    char fault[128];
+    double weight_grams;
+    bool ir_detected;
+} module_status_t;
+
+esp_err_t module_status_parse(const char *json, size_t length, module_status_t *status);
+esp_err_t module_status_to_server_json(const module_status_t *status, const char *flavor_id,
+                                     char **json);
