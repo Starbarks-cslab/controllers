@@ -7,6 +7,9 @@
 
 #include "esp_log.h"
 #include "sdkconfig.h"
+#if CONFIG_COMM_TEST_ENABLED
+#include "comm_test.h"
+#endif
 
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
@@ -87,6 +90,12 @@ static bool start_network(void)
 void app_main(void)
 {
     ESP_LOGI(TAG, "main controller starting");
+
+#if CONFIG_COMM_TEST_ENABLED
+    ESP_LOGI(TAG, "communication test build: the normal tasks are not started");
+    comm_test_start(COMM_TEST_ROLE_MAIN);
+    return;
+#endif
 
     // Machine state task must be started before any other tasks that depend on it
     // Also it'll be used for recovery so it must be started before wifi and etc

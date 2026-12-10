@@ -4,6 +4,9 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
+#if CONFIG_COMM_TEST_ENABLED
+#include "comm_test.h"
+#endif
 
 #include "task_config.h"
 #include "tasks.h"
@@ -32,6 +35,12 @@ static void start_task(TaskFunction_t task, const char *name, uint32_t stack,
 void app_main(void)
 {
     ESP_LOGI(TAG, "module controller starting");
+
+#if CONFIG_COMM_TEST_ENABLED
+    ESP_LOGI(TAG, "communication test build: the normal tasks are not started");
+    comm_test_start(COMM_TEST_ROLE_MODULE);
+    return;
+#endif
 
     dispense_queue = create_queue(sizeof(dispense_command_t));
     check_queue = create_queue(sizeof(dispense_command_t));

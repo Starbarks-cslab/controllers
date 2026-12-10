@@ -1,0 +1,9 @@
+# Copy to sdkconfig.local (not committed) and fill in.
+
+# A WPA2/WPA3 personal network, not eduroam.
+CONFIG_TEST_WIFI_SSID="my-network"
+CONFIG_TEST_WIFI_PASSWORD="my-password"
+
+# Optional: with the broker password of main-controller the test also logs in
+# and publishes; without it, it only checks that the broker answers.
+CONFIG_TEST_MQTT_PASSWORD=""

@@ -39,3 +39,30 @@ run `make relay ESP_IP=<ESP-IP>`.
 
 For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
 Run `python3 tools/mockgui/mockgui.py` to interact with the machine without hardware
+
+## Communication test
+
+The optional test firmware joins Wi-Fi, synchronizes its clock, and sends
+simulated status and event messages to the broker over MQTT and the server over
+REST. It requires no sensors or actuators. Unlike the normal firmware, the
+module test contacts the broker and server directly, rather than via BLE.
+The code is in `components/comm_test/`.
+
+The main controller sends status every five seconds, a simulated dispense every
+30 seconds and a health check every 60 seconds. The module sends simulated
+status every five seconds, with a weight that changes over time. The reporting
+period is configurable.
+
+Copy `comm-test.sdkconfig.example` to `comm-test.sdkconfig` and fill in the
+Wi-Fi, broker and server settings. The local file is not committed. Then, inside
+either controller's directory:
+
+```sh
+make comm-test
+make comm-test-flash PORT=COM9
+```
+
+The test uses its own `build-comm-test/` configuration and does not modify the
+normal build. Flash the normal firmware again with `make flash`. Check the
+serial monitor and the broker or server to verify delivery; an MQTT
+acknowledgement alone does not prove that the broker's ACL allowed the message.

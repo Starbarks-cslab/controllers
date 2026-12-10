@@ -1,0 +1,31 @@
+# Settings of the communication test. Copy to comm-test.sdkconfig (which is
+# not committed), fill in, and build with `make comm-test` in a controller's
+# folder. Both controllers read this one file.
+
+CONFIG_COMM_TEST_ENABLED=y
+# Wi-Fi, TLS, MQTT and HTTP do not fit the default 1 MB application partition.
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# A WPA2/WPA3 personal network (home router or phone hotspot), not eduroam.
+CONFIG_COMM_TEST_WIFI_SSID="my-network"
+CONFIG_COMM_TEST_WIFI_PASSWORD="my-password"
+
+# Broker. The default is the public path through Tailscale Funnel; on the
+# Pi's own network mqtt://<pi-address>:1883 also works. Empty skips MQTT.
+CONFIG_COMM_TEST_MQTT_URI="mqtts://pi5-lab00.tail2247b2.ts.net:8443"
+# From /srv/dispenser/broker/credentials.env on the Pi.
+CONFIG_COMM_TEST_MQTT_MAIN_PASSWORD=""
+CONFIG_COMM_TEST_MQTT_MODULE_PASSWORD=""
+
+# Server, e.g. http://192.168.1.50:18080 (no trailing slash). The board must
+# be able to reach it: it is not on Tailscale. Empty skips REST.
+CONFIG_COMM_TEST_HTTP_URL=""
+
+# The demo data created by the server's bootstrap.
+CONFIG_COMM_TEST_ADMIN_CARD="DEMO-ADMIN-CARD"
+CONFIG_COMM_TEST_USER_CARD="DEMO-USER-CARD"
+CONFIG_COMM_TEST_DISPENSER_ID="demo-dispenser"
+CONFIG_COMM_TEST_MODULE_ID="demo-module-espresso"
+CONFIG_COMM_TEST_FLAVOR_ID="espresso"
+
+CONFIG_COMM_TEST_PERIOD_SECONDS=5
