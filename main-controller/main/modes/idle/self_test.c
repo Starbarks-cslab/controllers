@@ -38,7 +38,7 @@ void self_test_task(void *arg)
             }
             
             esp_err_t err = wifi_reconnect();
-            if (err != ESP_OK) {
+            if (err != ESP_OK && err != ESP_ERR_NOT_FINISHED) {
                 ESP_LOGW(TAG, "Cannot reconnect Wi-Fi: %s", esp_err_to_name(err));
             }
         } else if (snapshot.state == MACHINE_OUT_OF_SERVICE && strcmp(snapshot.reason, WIFI_DISCONNECTED_REASON) == 0) {

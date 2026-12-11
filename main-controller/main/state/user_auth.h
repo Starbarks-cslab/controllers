@@ -9,7 +9,7 @@
 
 typedef struct {
     char card_identifier[USER_AUTH_CARD_IDENTIFIER_SIZE];
-    int64_t remaining_capsules ;///< Budget at authentication
+    int64_t remaining_capsules;///< Budget at authentication
 } user_auth_snapshot_t;
 
 user_auth_snapshot_t user_auth_get(void);

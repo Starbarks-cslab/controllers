@@ -88,6 +88,43 @@ class MockGuiTests(unittest.TestCase):
         self.gui.append_log("x" * 100001)
         self.assertEqual(len(self.gui.log.get("1.0", "end-1c")), 100000)
 
+    def test_task_filter_updates_existing_and_incoming_logs(self):
+        sensors = "I (1235) C3-01 sensors: sensor read\n"
+        ble = "I (3135) module_status: BLE central connected\n"
+        wifi = "E (2665) wifi: Wi-Fi disconnected (reason 2)\n"
+        self.gui.append_log(sensors + ble + wifi)
+        for tag in ("C3-01 sensors", "module_status", "wifi"):
+            self.assertIn(tag, self.gui.task_selector["values"])
+        self.gui.task_filter.set("module_status")
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), ble)
+        subscribed = "I (4135) module_status: Status indications enabled\n"
+        self.gui.append_log(sensors + subscribed)
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), ble + subscribed)
+        self.gui.task_filter.set("All tasks")
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), sensors + ble + wifi + sensors + subscribed)
+
+    def test_filter_handles_split_colored_headers_and_continuations(self):
+        boot = "ready\n"
+        self.gui.append_log(boot + "\x1b[0;32mI (2675) Nim")
+        self.gui.task_filter.set("Untagged")
+        self.gui.append_log("BLE: advertising\x1b[0m\n  disc_mode=2\n\n")
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), boot)
+        self.assertIn("NimBLE", self.gui.task_selector["values"])
+        self.gui.task_filter.set("NimBLE")
+        self.assertEqual(
+            self.gui.log.get("1.0", "end-1c"),
+            "\x1b[0;32mI (2675) NimBLE: advertising\x1b[0m\n  disc_mode=2\n\n",
+        )
+
+    def test_hidden_logs_remain_bounded_and_keep_continuation_tag(self):
+        self.gui.append_log("I (1) wifi: " + "x" * 100000)
+        self.gui.task_filter.set("module_status")
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), "")
+        self.gui.task_filter.set("wifi")
+        self.assertEqual(self.gui.log.get("1.0", "end-1c"), "x" * 100000)
+        self.gui.task_filter.set("All tasks")
+        self.assertEqual(len(self.gui.log.get("1.0", "end-1c")), 100000)
+
     def test_invalid_connection_settings_are_reported(self):
         self.gui.disconnect("Disconnected")
         self.gui.baud.set("not-a-number")

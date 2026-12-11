@@ -10,6 +10,7 @@
 #include "ble/ble.h"
 #include "service/service.h"
 #include "tasks.h"
+#include "time_sync/time_sync.h"
 
 static const char *TAG = "S3-04 module_receiver";
 
@@ -36,6 +37,14 @@ void module_receiver_task(void *arg)
         ESP_LOGI(TAG, "module=%s weight=%.3f g state=%s ir=%s fault=%s",
                  status.module_id, status.weight_grams, status.state,
                  status.ir_detected ? "true" : "false", status.fault);
+
+        if (status.timestamp[0] == '\0') {
+            err = time_sync_utc(status.timestamp, sizeof(status.timestamp));
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Untimed BLE status received; cannot forward without main UTC: %s", esp_err_to_name(err));
+                continue;
+            }
+        }
 
         /* Hand the status on for publishing; drop it if the queue is full. */
         if (xQueueSend(data_queue, &status, 0) != pdTRUE) {

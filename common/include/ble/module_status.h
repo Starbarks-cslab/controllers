@@ -10,7 +10,7 @@
 typedef struct {
     char dispenser_id[33];
     char module_id[33];
-    char timestamp[21];
+    char timestamp[21]; /* Empty when the BLE payload has timestamp: null. */
     char state[32];
     char fault[128];
     double weight_grams;

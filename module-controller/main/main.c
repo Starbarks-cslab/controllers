@@ -41,15 +41,18 @@ void app_main(void)
     start_task(check_dispenser_task, "check_dispenser", CHECK_DISPENSER_STACK, CHECK_DISPENSER_PRIORITY);
     start_task(self_test_task, "self_test", SELF_TEST_STACK, SELF_TEST_PRIORITY);
 
+    ESP_ERROR_CHECK(module_status_init());
+    start_task(module_status_task, "module_status", MODULE_STATUS_STACK, MODULE_STATUS_PRIORITY);
+
     esp_err_t err = connect_wifi(CONFIG_MODULE_WIFI_SSID, CONFIG_MODULE_WIFI_PASSWORD);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "Wi-Fi connection failed: %s", esp_err_to_name(err));
-        if (!wifi_station_is_started()) {
-            return;
+    }
+    if (wifi_station_is_started()) {
+        err = time_sync_init();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "UTC initialization failed: %s; BLE status remains available",
+                     esp_err_to_name(err));
         }
     }
-    ESP_ERROR_CHECK(time_sync_init());
-    ESP_ERROR_CHECK(module_status_init());
-
-    start_task(module_status_task, "module_status", MODULE_STATUS_STACK, MODULE_STATUS_PRIORITY);
 }

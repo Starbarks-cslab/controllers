@@ -10,13 +10,14 @@
 #include "wifi/wifi.h"
 
 static const char *TAG = "time_sync";
-static bool initialized;
+static atomic_bool initialized;
 static atomic_bool synchronized;
 
 static void on_time_sync(struct timeval *time)
 {
     (void)time;
     atomic_store(&synchronized, true);
+    ESP_LOGI(TAG, "UTC synchronized");
 }
 
 static void on_got_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -33,7 +34,7 @@ static void on_got_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 esp_err_t time_sync_init(void)
 {
-    if (initialized) return ESP_ERR_INVALID_STATE;
+    if (atomic_load(&initialized)) return ESP_ERR_INVALID_STATE;
 
     esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
     config.start = false;
@@ -47,14 +48,14 @@ esp_err_t time_sync_init(void)
         esp_netif_sntp_deinit();
         return err;
     }
-    initialized = true;
+    atomic_store(&initialized, true);
     if (wifi_is_connected()) {
         err = esp_netif_sntp_start();
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot start SNTP: %s", esp_err_to_name(err));
             esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, on_got_ip);
             esp_netif_sntp_deinit();
-            initialized = false;
+            atomic_store(&initialized, false);
             return err;
         }
     }
@@ -64,7 +65,7 @@ esp_err_t time_sync_init(void)
 esp_err_t time_sync_utc(char *buffer, size_t size)
 {
     if (!buffer || size == 0) return ESP_ERR_INVALID_ARG;
-    if (!initialized) return ESP_ERR_INVALID_STATE;
+    if (!atomic_load(&initialized)) return ESP_ERR_INVALID_STATE;
     if (!atomic_load(&synchronized)) return ESP_ERR_NOT_FINISHED;
     time_t now = time(NULL);
     struct tm utc;

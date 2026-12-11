@@ -1,11 +1,16 @@
 """Control the main controller's development serial input."""
 
 import codecs
+import re
 import tkinter as tk
 from tkinter import ttk
 
 import serial
 from serial.tools import list_ports
+
+
+ANSI_COLOR = re.compile(r"\x1b\[[0-9;]*m")
+LOG_TAG = re.compile(r"^\s*[EWIDV]\s+\(\s*\d+\)\s+([^:\r\n]+):")
 
 
 class MockGui:
@@ -16,6 +21,11 @@ class MockGui:
         self.port = tk.StringVar()
         self.baud = tk.StringVar(value="115200")
         self.status = tk.StringVar(value="Disconnected")
+        self.task_filter = tk.StringVar(value="All tasks")
+        self.log_buffer = ""
+        self.visible_log = ""
+        self.log_tasks = set()
+        self.log_prefix_task = "Untagged"
 
         root.title("Controller mock input")
         root.geometry("720x480")
@@ -56,7 +66,15 @@ class MockGui:
         self.card_button.pack(side="left")
         self.set_connected(False)
 
-        ttk.Label(frame, text="Serial output").pack(anchor="w", pady=(10, 2))
+        filter_frame = ttk.Frame(frame)
+        filter_frame.pack(fill="x", pady=(10, 2))
+        ttk.Label(filter_frame, text="Serial output").pack(side="left")
+        ttk.Label(filter_frame, text="Task / tag").pack(side="left", padx=(15, 5))
+        self.task_selector = ttk.Combobox(
+            filter_frame, textvariable=self.task_filter, state="readonly",
+            values=("All tasks", "Untagged"), width=30,
+        )
+        self.task_selector.pack(side="left")
         log_frame = ttk.Frame(frame)
         log_frame.pack(fill="both", expand=True)
         self.log = tk.Text(log_frame, state="disabled", wrap="word")
@@ -64,6 +82,7 @@ class MockGui:
         self.log.configure(yscrollcommand=scrollbar.set)
         self.log.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
+        self.task_filter.trace_add("write", lambda *_: self.render_log())
         self.refresh_ports()
         self.root.after(50, self.poll_serial)
 
@@ -138,11 +157,39 @@ class MockGui:
     def append_log(self, text):
         if not text:
             return
+        self.log_buffer += text
+        excess = len(self.log_buffer) - 100000
+        if excess > 0:
+            for line in self.log_buffer[:excess].splitlines():
+                match = LOG_TAG.match(ANSI_COLOR.sub("", line))
+                if match:
+                    self.log_prefix_task = match.group(1).strip()
+                    self.log_tasks.add(self.log_prefix_task)
+            self.log_buffer = self.log_buffer[excess:]
+        self.render_log()
+
+    def render_log(self):
+        selected = self.task_filter.get()
+        task = self.log_prefix_task
+        visible = []
+        for line in self.log_buffer.splitlines(keepends=True):
+            match = LOG_TAG.match(ANSI_COLOR.sub("", line))
+            if match:
+                task = match.group(1).strip()
+                self.log_tasks.add(task)
+            if selected == "All tasks" or selected == task:
+                visible.append(line)
+        self.task_selector["values"] = ("All tasks", "Untagged", *sorted(self.log_tasks))
+        text = "".join(visible)
+        if text == self.visible_log:
+            return
         self.log.configure(state="normal")
-        self.log.insert("end", text)
-        chars = self.log.count("1.0", "end-1c", "chars")[0]
-        if chars > 100000:
-            self.log.delete("1.0", f"1.0+{chars - 100000}c")
+        if text.startswith(self.visible_log):
+            self.log.insert("end", text[len(self.visible_log):])
+        else:
+            self.log.delete("1.0", "end")
+            self.log.insert("end", text)
+        self.visible_log = text
         self.log.see("end")
         self.log.configure(state="disabled")
 

@@ -93,14 +93,17 @@ esp_err_t module_status_parse(const char *json, size_t length, module_status_t *
     module_status_t candidate = {0};
     const cJSON *weight = cJSON_GetObjectItemCaseSensitive(root, "weightGrams");
     const cJSON *ir = cJSON_GetObjectItemCaseSensitive(root, "irDetected");
+    const cJSON *timestamp = cJSON_GetObjectItemCaseSensitive(root, "timestamp");
     bool valid = end == json + length &&
         copy_string(root, "dispenserId", candidate.dispenser_id, sizeof(candidate.dispenser_id)) &&
         copy_string(root, "moduleId", candidate.module_id, sizeof(candidate.module_id)) &&
-        copy_string(root, "timestamp", candidate.timestamp, sizeof(candidate.timestamp)) &&
+        (cJSON_IsNull(timestamp) ||
+         (copy_string(root, "timestamp", candidate.timestamp, sizeof(candidate.timestamp)) &&
+          valid_timestamp(candidate.timestamp))) &&
         copy_string(root, "state", candidate.state, sizeof(candidate.state)) &&
         copy_string(root, "fault", candidate.fault, sizeof(candidate.fault)) &&
         valid_id(candidate.dispenser_id) && valid_id(candidate.module_id) &&
-        valid_timestamp(candidate.timestamp) && mqtt_state(candidate.state) != NULL &&
+        mqtt_state(candidate.state) != NULL &&
         cJSON_IsNumber(weight) && isfinite(weight->valuedouble) && weight->valuedouble >= 0 &&
         cJSON_IsBool(ir);
     if (valid) {
@@ -123,7 +126,8 @@ esp_err_t module_status_to_server_json(const module_status_t *status, const char
         return ESP_ERR_INVALID_ARG;
     }
     const char *state = mqtt_state(status->state);
-    if (state == NULL || !isfinite(status->weight_grams) || status->weight_grams < 0) {
+    if (state == NULL || !valid_timestamp(status->timestamp) ||
+        !isfinite(status->weight_grams) || status->weight_grams < 0) {
         return ESP_ERR_INVALID_ARG;
     }
     cJSON *root = cJSON_CreateObject();

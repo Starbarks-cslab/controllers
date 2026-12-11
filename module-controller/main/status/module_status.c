@@ -200,20 +200,34 @@ static void publish_status(void)
         .weight_grams = 0,
         .ir_detected = false,
     };
+    
     strcpy(status.dispenser_id, CONFIG_MODULE_DISPENSER_ID);
     strcpy(status.module_id, CONFIG_MODULE_ID);
     esp_err_t err = time_sync_utc(status.timestamp, sizeof(status.timestamp));
+    static esp_err_t last_time_error = ESP_OK;
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "Cannot publish without synchronized UTC: %s", esp_err_to_name(err));
-        return;
+        if (err != ESP_ERR_NOT_FINISHED && err != ESP_ERR_INVALID_STATE) {
+            ESP_LOGE(TAG, "Cannot obtain status UTC: %s", esp_err_to_name(err));
+            return;
+        }
+        if (err != last_time_error) {
+            ESP_LOGW(TAG, "Publishing BLE status without UTC: %s", esp_err_to_name(err));
+        }
+    }
+    last_time_error = err;
+    char timestamp[sizeof(status.timestamp) + 2];
+    if (err == ESP_OK) {
+        snprintf(timestamp, sizeof(timestamp), "\"%s\"", status.timestamp);
+    } else {
+        strcpy(timestamp, "null");
     }
 
     char payload[256];
     int length = snprintf(payload, sizeof(payload),
                           "{\"dispenserId\":\"%s\",\"moduleId\":\"%s\","
-                          "\"timestamp\":\"%s\",\"state\":\"%s\","
+                          "\"timestamp\":%s,\"state\":\"%s\","
                           "\"weightGrams\":%.3f,\"irDetected\":%s,\"fault\":\"%s\"}",
-                          status.dispenser_id, status.module_id, status.timestamp,
+                          status.dispenser_id, status.module_id, timestamp,
                           status.state, status.weight_grams,
                           status.ir_detected ? "true" : "false", status.fault);
     if (length < 0 || (size_t)length >= sizeof(payload)) {
@@ -242,11 +256,19 @@ void module_status_task(void *arg)
 {
     (void)arg;
     TickType_t last_wake = xTaskGetTickCount();
+    const TickType_t retry_period = pdMS_TO_TICKS(MODULE_WIFI_RETRY_PERIOD_MS);
+    TickType_t last_wifi_attempt = last_wake - retry_period;
     for (;;) {
-        if (!wifi_is_connected()) {
-            esp_err_t err = wifi_reconnect();
-            if (err != ESP_OK) {
-                ESP_LOGW(TAG, "Cannot reconnect Wi-Fi: %s", esp_err_to_name(err));
+        if (wifi_station_is_started() && !wifi_is_connected()) {
+            TickType_t now = xTaskGetTickCount();
+            if ((TickType_t)(now - last_wifi_attempt) >= retry_period) {
+                esp_err_t err = wifi_reconnect();
+                if (err != ESP_ERR_NOT_FINISHED) {
+                    last_wifi_attempt = now;
+                    if (err != ESP_OK) {
+                        ESP_LOGW(TAG, "Cannot reconnect Wi-Fi: %s", esp_err_to_name(err));
+                    }
+                }
             }
         }
         publish_status();
