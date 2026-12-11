@@ -7,7 +7,7 @@
 
 #define IR_SENSOR_GPIO GPIO_NUM_3
 
-extern int ir_sensor_gpio3_level(void);
+extern int ir_sensor_obstacle_detected(void);
 
 void app_main(void)
 {
@@ -21,7 +21,7 @@ void app_main(void)
     ESP_ERROR_CHECK(gpio_config(&ir_sensor_config));
 
     for (;;) {
-        if (ir_sensor_gpio3_level() == 0) {
+        if (ir_sensor_obstacle_detected()) {
             printf("Obstacle detected!\n");
         } else {
             printf("Path clear.\n");
