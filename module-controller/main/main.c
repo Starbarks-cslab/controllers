@@ -1,12 +1,14 @@
 #include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
 #include "freertos/task.h"
 
+#include "esp_check.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
 
-#include "maintenance/maintenance.h"
 #include "task_config.h"
 #include "tasks.h"
+#include "time_sync/time_sync.h"
+#include "wifi/wifi.h"
 
 static const char *TAG = "main";
 
@@ -31,19 +33,26 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "module controller starting");
 
-    if (maintenance_requested() || MAINTENANCE_ALWAYS) {
-        ESP_LOGI(TAG, "entering maintenance mode");
-        start_task(maintenance_task, "maintenance", MAINTENANCE_STACK,
-                   MAINTENANCE_PRIORITY);
-        return;
-    }
-
     dispense_queue = create_queue(sizeof(dispense_command_t));
     check_queue = create_queue(sizeof(dispense_command_t));
 
     start_task(sensors_task, "sensors", SENSORS_STACK, SENSORS_PRIORITY);
     start_task(dispenser_task, "dispenser", DISPENSER_STACK, DISPENSER_PRIORITY);
-    start_task(check_dispenser_task, "check_dispenser", CHECK_DISPENSER_STACK,
-               CHECK_DISPENSER_PRIORITY);
+    start_task(check_dispenser_task, "check_dispenser", CHECK_DISPENSER_STACK, CHECK_DISPENSER_PRIORITY);
     start_task(self_test_task, "self_test", SELF_TEST_STACK, SELF_TEST_PRIORITY);
+
+    ESP_ERROR_CHECK(module_status_init());
+    start_task(module_status_task, "module_status", MODULE_STATUS_STACK, MODULE_STATUS_PRIORITY);
+
+    esp_err_t err = connect_wifi(CONFIG_MODULE_WIFI_SSID, CONFIG_MODULE_WIFI_PASSWORD);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi connection failed: %s", esp_err_to_name(err));
+    }
+    if (wifi_station_is_started()) {
+        err = time_sync_init();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "UTC initialization failed: %s; BLE status remains available",
+                     esp_err_to_name(err));
+        }
+    }
 }

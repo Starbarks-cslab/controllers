@@ -1,0 +1,23 @@
+menu "Module controller"
+
+config MODULE_WIFI_SSID
+    string "Wi-Fi SSID for UTC synchronization"
+    default ""
+
+config MODULE_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config MODULE_DISPENSER_ID
+    string "Dispenser ID"
+    default "demo-dispenser"
+    help
+        Use letters, digits, hyphens and underscores only.
+
+config MODULE_ID
+    string "Module ID"
+    default "demo-module-espresso"
+    help
+        Use letters, digits, hyphens and underscores only.
+
+endmenu

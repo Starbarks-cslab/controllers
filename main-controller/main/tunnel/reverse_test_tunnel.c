@@ -4,18 +4,27 @@
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 
 static const char *TAG = "reverse_test_tunnel";
 static int local_listener = -1;
 static int relay_listener = -1;
+static SemaphoreHandle_t tunnel_closed;
 
 static int listen_on(uint32_t address, uint16_t port)
 {
     int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (fd < 0) {
         ESP_LOGE(TAG, "Cannot create listener: errno %d", errno);
+        return -1;
+    }
+
+    int reuse = 1;
+    if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
+        ESP_LOGE(TAG, "Cannot enable listener reuse: errno %d", errno);
+        close(fd);
         return -1;
     }
 
@@ -79,7 +88,7 @@ static void tunnel_task(void *arg)
         ESP_LOGE(TAG, "Relay accept failed: errno %d", errno);
         goto cleanup;
     }
-    ESP_LOGW(TAG, "Relaying one startup request over an unencrypted connection");
+    ESP_LOGW(TAG, "Relaying one request over an unencrypted connection");
 
     for (;;) {
         FD_ZERO(&readers);
@@ -107,12 +116,17 @@ cleanup:
     if (relay >= 0) close(relay);
     close(local_listener);
     close(relay_listener);
-    ESP_LOGI(TAG, "Startup tunnel closed");
+    ESP_LOGI(TAG, "Request tunnel closed");
+    xSemaphoreGive(tunnel_closed);
     vTaskDelete(NULL);
 }
 
 esp_err_t reverse_test_tunnel_start(void)
 {
+    if (tunnel_closed == NULL) {
+        tunnel_closed = xSemaphoreCreateBinary();
+        if (tunnel_closed == NULL) return ESP_ERR_NO_MEM;
+    }
     local_listener = listen_on(INADDR_LOOPBACK, 18081);
     if (local_listener < 0) return ESP_FAIL;
     relay_listener = listen_on(INADDR_ANY, 18082);
@@ -127,4 +141,9 @@ esp_err_t reverse_test_tunnel_start(void)
     }
     ESP_LOGW(TAG, "Waiting for a development relay on TCP port 18082");
     return ESP_OK;
+}
+
+void reverse_test_tunnel_wait_closed(void)
+{
+    xSemaphoreTake(tunnel_closed, portMAX_DELAY);
 }

@@ -5,7 +5,9 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | Folder | Role | Chip |
 |---|---|---|
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
-| `module-controller/` | One per capsule flavor: load cell, servo, IR sensor | ESP32-C3 (4 MB flash) |
+| `module-controller/` | One per capsule flavor: BLE status with zero-valued sensor readings | ESP32-C3 (4 MB flash) |
+
+Using UTC synchronization from `pool.ntp.org`
 
 ## Prerequisites
 
@@ -28,7 +30,12 @@ make ports
 Networking laternative for local development
 
 In the main controller's `idf.py menuconfig`, enable Allow HTTP for local
-development and Use reverse TCP tunnel for startup testing, then flash.
+development and Use reverse TCP tunnel for API testing, then flash.
 
 With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi,
 run `make relay ESP_IP=<ESP-IP>`.
+
+## Serial mock input
+
+For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
+Run `python3 tools/mockgui/mockgui.py` to interact with the machine without hardware

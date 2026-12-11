@@ -8,29 +8,34 @@
 #include "esp_err.h"
 
 typedef struct {
-    const char *device_id;
-    const char *name;
-    const char *connection;
-    const char *service_state;
-    const char *fault;
-    const char *last_status;
+    const char* device_id;
+    const char* name;
+    const char* connection;
+    const char* service_state;
+    const char* fault;
+    const char* last_status;
 } machine_device_t;
 
 typedef struct {
-    const char *module_id;
-    const char *flavor_id;
+    const char* module_id;
+    const char* flavor_id;
+    
     int64_t low_stock_threshold;
+
     double unit_weight;
     double sensor_tolerance;
     int64_t verification_interval_seconds;
     int64_t retry_limit;
+
     bool has_weight;
     double weight_grams;
-    const char *weight_observed_at;
-    const char *stock_state;
-    const char *state;
-    const char *fault;
-    const char *last_status;
+
+    const char* weight_observed_at;
+    const char* stock_state;
+    const char* state;
+    const char* fault;
+    const char* last_status;
+
 } machine_module_t;
 
 typedef struct {

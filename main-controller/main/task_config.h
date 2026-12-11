@@ -10,18 +10,20 @@
 
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6
-#define USER_INPUT_STACK            4096
+#define USER_INPUT_STACK            8192
 #define USER_INPUT_CORE             1
+
+/* Development serial input */
+#define MOCK_INPUT_PRIORITY         5
+#define MOCK_INPUT_STACK            4096
+#define MOCK_INPUT_CORE             1
 
 /* S3-02 Data Dispatcher (aperiodic) */
 #define DATA_DISPATCHER_PRIORITY    4
-#define DATA_DISPATCHER_STACK       4096
+#define DATA_DISPATCHER_STACK       8192
 #define DATA_DISPATCHER_CORE        0
 
-/* S3-03 Service Dispatcher (aperiodic) */
-#define SERVICE_DISPATCHER_PRIORITY 4
-#define SERVICE_DISPATCHER_STACK    4096
-#define SERVICE_DISPATCHER_CORE     0
+#define MACHINE_STATUS_REPORT_PERIOD_MS 30000
 
 /* S3-04 Module Receiver (aperiodic) */
 #define MODULE_RECEIVER_PRIORITY    5

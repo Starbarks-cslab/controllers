@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "wifi/wifi.h"
 
 static const char *TAG = "machine_state";
 static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -35,6 +36,7 @@ void machine_state_task(void *arg)
 {
     (void)arg;
     machine_state_message_t message;
+    machine_state_t recovery_state = MACHINE_BOOTING;
     for (;;) {
 
         if (xQueueReceive(machine_state_queue, &message, portMAX_DELAY) != pdTRUE) {
@@ -44,15 +46,32 @@ void machine_state_task(void *arg)
         machine_state_snapshot_t next = machine_state_get();
         bool accepted = true;
         if (message.failure) {
-            if (next.state == MACHINE_OUT_OF_SERVICE)
+            bool wifi_failure = strcmp(message.reason, WIFI_DISCONNECTED_REASON) == 0;
+            
+            if (wifi_failure && wifi_is_connected())
                 continue;
-
+            
+            if (next.state == MACHINE_OUT_OF_SERVICE) {
+                if (wifi_failure || strcmp(next.reason, WIFI_DISCONNECTED_REASON) != 0)
+                    continue;
+            } else {
+                recovery_state = next.state == MACHINE_WORKING ? MACHINE_IDLE : next.state;
+            }
             next.state = MACHINE_OUT_OF_SERVICE;
             memcpy(next.reason, message.reason, sizeof(next.reason));
+            
+        } else if (message.recovery) {
+            if (next.state != MACHINE_OUT_OF_SERVICE || strcmp(next.reason, message.reason) != 0 ||
+                !wifi_is_connected())
+                continue;
+            next.state = recovery_state;
+            next.reason[0] = '\0';
         } else {
             switch (message.event) {
             case MACHINE_EVENT_BOOT_COMPLETE:
                 if (next.state == MACHINE_BOOTING) next.state = MACHINE_IDLE;
+                else if (next.state == MACHINE_OUT_OF_SERVICE && recovery_state == MACHINE_BOOTING)
+                    recovery_state = MACHINE_IDLE;
                 else accepted = false;
                 break;
             case MACHINE_EVENT_WORK_STARTED:
@@ -107,6 +126,16 @@ esp_err_t machine_state_report_failure(const char *reason)
         return ESP_ERR_INVALID_ARG;
     }
     machine_state_message_t message = {.failure = true};
+    memcpy(message.reason, reason, strlen(reason) + 1);
+    return send_message(&message);
+}
+
+esp_err_t machine_state_report_recovery(const char *reason)
+{
+    if (reason == NULL || reason[0] == '\0' || strlen(reason) >= MACHINE_STATE_REASON_SIZE) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    machine_state_message_t message = {.recovery = true};
     memcpy(message.reason, reason, strlen(reason) + 1);
     return send_message(&message);
 }

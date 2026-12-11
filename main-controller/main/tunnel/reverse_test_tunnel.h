@@ -12,3 +12,4 @@
 #include "esp_err.h"
 
 esp_err_t reverse_test_tunnel_start(void);
+void reverse_test_tunnel_wait_closed(void);

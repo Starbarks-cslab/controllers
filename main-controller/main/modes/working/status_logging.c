@@ -22,8 +22,7 @@ void status_logging_task(void *arg)
     for (;;) {
         /* TODO: refresh the LEDs and the LCD. */
         machine_state_snapshot_t snapshot = machine_state_get();
-        ESP_LOGI(TAG, "state=%s reason=%s", machine_state_name(snapshot.state),
-                 snapshot.reason[0] ? snapshot.reason : "none");
+        ESP_LOGI(TAG, "state=%s reason=%s", machine_state_name(snapshot.state), snapshot.reason[0] ? snapshot.reason : "none");
         xTaskDelayUntil(&last_wake, pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS));
     }
 }
