@@ -1,0 +1,4 @@
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+# Wi-Fi, TLS, MQTT and HTTP do not fit the default 1 MB application partition.
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y

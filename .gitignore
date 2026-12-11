@@ -1,8 +1,15 @@
 # ESP-IDF build output and generated configuration
 build/
+build-comm-test/
 sdkconfig
 sdkconfig.old
 managed_components/
 dependencies.lock
 
 **/eim_config.toml
+
+# Local settings of the communication test (Wi-Fi and broker passwords)
+comm-test.sdkconfig
+
+# Local settings of the test sketches (Wi-Fi and broker passwords)
+sdkconfig.local

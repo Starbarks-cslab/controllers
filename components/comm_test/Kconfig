@@ -1,0 +1,74 @@
+menu "Communication test"
+
+    config COMM_TEST_ENABLED
+        bool "Boot into the communication test instead of the normal tasks"
+        default n
+        help
+            The board joins Wi-Fi, synchronizes its clock and then sends the
+            protocol's messages to the broker (MQTT) and the server (REST) in
+            a loop, logging every result. Set the values below in
+            ../comm-test.sdkconfig, which is not committed.
+
+    if COMM_TEST_ENABLED
+
+        config COMM_TEST_WIFI_SSID
+            string "Wi-Fi network name"
+            default ""
+            help
+                WPA2/WPA3 personal networks only (a home router or a phone
+                hotspot), not an enterprise network such as eduroam.
+
+        config COMM_TEST_WIFI_PASSWORD
+            string "Wi-Fi password"
+            default ""
+
+        config COMM_TEST_MQTT_URI
+            string "Broker URI (empty skips MQTT)"
+            default "mqtts://pi5-lab00.tail2247b2.ts.net:8443"
+            help
+                mqtts:// is verified against the built-in certificate bundle.
+                Use mqtt://<address>:1883 on the Pi's own network.
+
+        config COMM_TEST_MQTT_MAIN_PASSWORD
+            string "Broker password of main-controller"
+            default ""
+
+        config COMM_TEST_MQTT_MODULE_PASSWORD
+            string "Broker password of module-controller"
+            default ""
+
+        config COMM_TEST_HTTP_URL
+            string "Server base URL (empty skips REST)"
+            default ""
+            help
+                For example http://192.168.1.50:18080, without a trailing
+                slash. The board must be able to reach this address.
+
+        config COMM_TEST_ADMIN_CARD
+            string "Card identifier used to report to the server"
+            default "DEMO-ADMIN-CARD"
+
+        config COMM_TEST_USER_CARD
+            string "Card identifier charged by the simulated dispenses"
+            default "DEMO-USER-CARD"
+
+        config COMM_TEST_DISPENSER_ID
+            string "Dispenser ID"
+            default "demo-dispenser"
+
+        config COMM_TEST_MODULE_ID
+            string "Module ID"
+            default "demo-module-espresso"
+
+        config COMM_TEST_FLAVOR_ID
+            string "Flavor ID of that module"
+            default "espresso"
+
+        config COMM_TEST_PERIOD_SECONDS
+            int "Seconds between rounds of messages"
+            range 1 3600
+            default 5
+
+    endif
+
+endmenu

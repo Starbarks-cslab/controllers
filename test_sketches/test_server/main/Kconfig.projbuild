@@ -1,0 +1,51 @@
+menu "Server reachability test"
+
+    config TEST_WIFI_SSID
+        string "Wi-Fi network name"
+        default ""
+
+    config TEST_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+    config TEST_INTERNET_URL
+        string "Public web site used as a control (empty skips)"
+        default "https://example.com"
+        help
+            Tells "this Wi-Fi has no internet access" apart from "the server
+            is not reachable". It does not count towards the overall result.
+
+    config TEST_MQTT_PUBLIC_URI
+        string "Broker, public path (empty skips)"
+        default "mqtts://pi5-lab00.tail2247b2.ts.net:8443"
+
+    config TEST_MQTT_LOCAL_URI
+        string "Broker, address on the server's own network (empty skips)"
+        default "mqtt://192.168.1.104:1883"
+
+    config TEST_MQTT_USERNAME
+        string "Broker username"
+        default "main-controller"
+
+    config TEST_MQTT_PASSWORD
+        string "Broker password (empty: only check that the broker answers)"
+        default ""
+
+    config TEST_REST_PUBLIC_URL
+        string "Server base URL, public path (empty skips)"
+        default "https://pi5-lab00.tail2247b2.ts.net"
+
+    config TEST_REST_LOCAL_URL
+        string "Server base URL on its own network (empty skips)"
+        default "http://192.168.1.104:18080"
+
+    config TEST_CARD
+        string "Card identifier for the authenticated REST call"
+        default "DEMO-USER-CARD"
+
+    config TEST_REPEAT_SECONDS
+        int "Seconds between repetitions of the whole test"
+        range 10 3600
+        default 60
+
+endmenu
