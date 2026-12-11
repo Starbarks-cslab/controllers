@@ -7,6 +7,8 @@ set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../common")
 # folder, regenerated on every configure so edited settings always apply.
 if(COMM_TEST)
     list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../components")
+    # Include the optional component in ESP-IDF's minimal build before Kconfig.
+    list(APPEND TEST_COMPONENTS comm_test)
     set(COMM_TEST_SETTINGS "${CMAKE_CURRENT_LIST_DIR}/../comm-test.sdkconfig")
     if(NOT EXISTS "${COMM_TEST_SETTINGS}")
         message(FATAL_ERROR "Copy comm-test.sdkconfig.example to comm-test.sdkconfig and fill it in.")

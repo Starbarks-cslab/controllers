@@ -29,11 +29,9 @@ make ports
 
 Networking laternative for local development
 
-In the main controller's `idf.py menuconfig`, enable Allow HTTP for local
-development and Use reverse TCP tunnel for API testing, then flash.
+In the main controller's `idf.py menuconfig`, enable Allow HTTP for local development and Use reverse TCP tunnel for API testing, then flash.
 
-With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi,
-run `make relay ESP_IP=<ESP-IP>`.
+With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi, run `make relay ESP_IP=<ESP-IP>`.
 
 ## Serial mock input
 
@@ -61,8 +59,3 @@ either controller's directory:
 make comm-test
 make comm-test-flash PORT=COM9
 ```
-
-The test uses its own `build-comm-test/` configuration and does not modify the
-normal build. Flash the normal firmware again with `make flash`. Check the
-serial monitor and the broker or server to verify delivery; an MQTT
-acknowledgement alone does not prove that the broker's ACL allowed the message.
