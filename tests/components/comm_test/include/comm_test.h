@@ -3,7 +3,7 @@
 /*
  * Communication test: sends the protocol's messages to the broker and the
  * server in a loop, without any sensor or actuator. Not part of the product;
- * it replaces the normal tasks when CONFIG_COMM_TEST_ENABLED is set.
+ * used by the standalone communication test firmware.
  */
 
 typedef enum {
