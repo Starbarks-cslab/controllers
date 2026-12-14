@@ -6,23 +6,6 @@
 
 #include "sdkconfig.h"
 
-/* The settings only exist when the test is enabled; these keep the component
- * compiling in a normal build, where none of this code is linked. */
-#ifndef CONFIG_COMM_TEST_ENABLED
-#define CONFIG_COMM_TEST_WIFI_SSID ""
-#define CONFIG_COMM_TEST_WIFI_PASSWORD ""
-#define CONFIG_COMM_TEST_MQTT_URI ""
-#define CONFIG_COMM_TEST_MQTT_MAIN_PASSWORD ""
-#define CONFIG_COMM_TEST_MQTT_MODULE_PASSWORD ""
-#define CONFIG_COMM_TEST_HTTP_URL ""
-#define CONFIG_COMM_TEST_ADMIN_CARD ""
-#define CONFIG_COMM_TEST_USER_CARD ""
-#define CONFIG_COMM_TEST_DISPENSER_ID ""
-#define CONFIG_COMM_TEST_MODULE_ID ""
-#define CONFIG_COMM_TEST_FLAVOR_ID ""
-#define CONFIG_COMM_TEST_PERIOD_SECONDS 5
-#endif
-
 /* Joins Wi-Fi and synchronizes the clock; returns once both are done. */
 void comm_net_start(void);
 
