@@ -8,7 +8,6 @@
 #include "esp_lcd_panel_io.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "modes/maintenance/maintenance_pins.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "ili9488";
@@ -21,7 +20,7 @@ static esp_err_t validate_pins(void)
         CONFIG_MACHINE_LCD_SCLK, CONFIG_MACHINE_LCD_MOSI, CONFIG_MACHINE_LCD_CS,
         CONFIG_MACHINE_LCD_DC, CONFIG_MACHINE_LCD_RST, CONFIG_MACHINE_LCD_BL,
     };
-    uint64_t used = 1ULL << MAINTENANCE_BUTTON_GPIO;
+    uint64_t used = 1ULL << GPIO_NUM_4; // Reserved for maintenance.
     for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); ++i) {
         int pin = pins[i];
         // Exclude S3 straps, USB, flash/octal PSRAM, default UART and duplicates.

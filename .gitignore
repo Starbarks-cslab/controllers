@@ -11,7 +11,7 @@ dependencies.lock
 # Local settings of the communication test (Wi-Fi and broker passwords)
 comm-test.sdkconfig
 
-# Local settings of the test sketches (Wi-Fi and broker passwords)
+# Local settings of the test projects (Wi-Fi and broker passwords)
 sdkconfig.local
 
 # Local communication settings of the module controller (Wi-Fi and broker passwords)
