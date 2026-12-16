@@ -107,6 +107,10 @@ void app_main(void)
     data_queue = create_queue(sizeof(module_status_t));
     module_queue = create_queue(sizeof(ble_module_message_t));
     if (!start_network()) return;
+#if CONFIG_MACHINE_DISPLAY
+    extern esp_err_t machine_display_init(void);
+    ESP_ERROR_CHECK(machine_display_init());
+#endif
     err = time_sync_init();
     if (err != ESP_OK) {
         report_startup_failure("Time sync setup failed", err);

@@ -10,15 +10,24 @@ config MACHINE_WIFI_PASSWORD
 
 config MACHINE_MQTT_BROKER_URI
     string "MQTT broker URI"
-    default "mqtt://10.155.106.85:1883"
+    default "mqtts://pi5-lab00.tail2247b2.ts.net:8443"
+
+config MACHINE_MQTT_USERNAME
+    string "Broker username (optional)"
+    default ""
+
+config MACHINE_MQTT_PASSWORD
+    string "Broker password (local configuration only)"
+    default ""
+    depends on MACHINE_MQTT_USERNAME != ""
 
 config MACHINE_API_BASE_URL
     string "Machine API base URL"
-    default "http://10.155.106.85:18080"
+    default "https://pi5-lab00.tail2247b2.ts.net"
 
 config MACHINE_ALLOW_INSECURE_HTTP
     bool "Allow HTTP for local development"
-    default y
+    default n
 
 config MACHINE_REVERSE_TEST_TUNNEL
     bool "Use reverse TCP tunnel for API testing"
@@ -37,5 +46,85 @@ config MACHINE_MOCK_INPUT
     bool "Enable serial mock user input"
     depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG
     default n
+
+endmenu
+
+menu "Machine display"
+
+config MACHINE_DISPLAY_PANEL
+    bool "ILI9488 SPI panel (480 x 320 landscape)"
+    depends on IDF_TARGET_ESP32S3
+    help
+        Check the controller marking, SPI interface and board wiring first.
+        This driver does not support the smaller ILI9341.
+
+if MACHINE_DISPLAY_PANEL
+
+config MACHINE_LCD_SCLK
+    int "SPI2 clock GPIO"
+    range 1 48
+    default 12
+
+config MACHINE_LCD_MOSI
+    int "SPI2 data GPIO"
+    range 1 48
+    default 11
+
+config MACHINE_LCD_CS
+    int "Chip select GPIO"
+    range 1 48
+    default 10
+
+config MACHINE_LCD_DC
+    int "Data/command GPIO"
+    range 1 48
+    default 9
+
+config MACHINE_LCD_RST
+    int "Active-low reset GPIO"
+    range 1 48
+    default 8
+
+config MACHINE_LCD_BL
+    int "Active-high backlight enable GPIO"
+    range 1 48
+    default 7
+
+config MACHINE_LCD_CLOCK_MHZ
+    int "SPI clock (MHz)"
+    range 1 40
+    default 20
+
+endif
+
+config MACHINE_DISPLAY_MIRROR
+    bool "Stream LVGL pixels to the development bench"
+    depends on IDF_TARGET_ESP32S3
+    help
+        Works with or without the physical panel. Use native USB or
+        unencrypted TCP on a trusted development network.
+
+config MACHINE_MIRROR_USB
+    bool "Use native USB Serial/JTAG for the display instead of TCP"
+    depends on MACHINE_DISPLAY_MIRROR && ESP_CONSOLE_UART && ESP_CONSOLE_SECONDARY_NONE
+    help
+        Use UART for logs and input, and disable the secondary console.
+        The bench opens the separate native USB port for binary LCD data.
+
+config MACHINE_MIRROR_IPV4
+    string "Bench private IPv4 address"
+    depends on MACHINE_DISPLAY_MIRROR && !MACHINE_MIRROR_USB
+    default "192.168.1.2"
+
+config MACHINE_MIRROR_PORT
+    int "Bench TCP port"
+    depends on MACHINE_DISPLAY_MIRROR && !MACHINE_MIRROR_USB
+    range 1 65535
+    default 47832
+
+config MACHINE_DISPLAY
+    bool
+    default y if MACHINE_DISPLAY_PANEL || MACHINE_DISPLAY_MIRROR
+    select LV_FONT_MONTSERRAT_24
 
 endmenu

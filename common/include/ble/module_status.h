@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "esp_err.h"
 
@@ -15,6 +16,7 @@ typedef struct {
     char fault[128];
     double weight_grams;
     bool ir_detected;
+    uint32_t request_id; /* Zero for unsolicited telemetry. */
 } module_status_t;
 
 esp_err_t module_status_parse(const char *json, size_t length, module_status_t *status);

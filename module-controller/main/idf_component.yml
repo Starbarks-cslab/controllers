@@ -1,0 +1,3 @@
+dependencies:
+  # ESP-MQTT is no longer bundled with ESP-IDF 6; the component manager fetches it.
+  espressif/mqtt: "^1.0.0"

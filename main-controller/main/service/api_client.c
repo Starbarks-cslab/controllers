@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "state/user_auth.h"
@@ -138,6 +139,9 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
         .timeout_ms = API_TIMEOUT_MS,
         .disable_auto_redirect = true,
     };
+    if (!config->server_cert_pem && strncmp(url, "https://", 8) == 0) {
+        http_config.crt_bundle_attach = esp_crt_bundle_attach;
+    }
     esp_http_client_handle_t client = esp_http_client_init(&http_config);
     if (!client) {
         free(url);
@@ -193,7 +197,7 @@ static bool valid_config(const api_client_config_t *config)
     return config &&
            valid_base_url(config->base_url, config->allow_insecure_http_for_development) &&
            (strncmp(config->base_url, "http://", 7) == 0 ||
-            (config->server_cert_pem && *config->server_cert_pem));
+            !config->server_cert_pem || *config->server_cert_pem);
 }
 
 esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **response, int *http_status)

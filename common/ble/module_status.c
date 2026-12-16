@@ -94,6 +94,7 @@ esp_err_t module_status_parse(const char *json, size_t length, module_status_t *
     const cJSON *weight = cJSON_GetObjectItemCaseSensitive(root, "weightGrams");
     const cJSON *ir = cJSON_GetObjectItemCaseSensitive(root, "irDetected");
     const cJSON *timestamp = cJSON_GetObjectItemCaseSensitive(root, "timestamp");
+    const cJSON *request = cJSON_GetObjectItemCaseSensitive(root, "requestId");
     bool valid = end == json + length &&
         copy_string(root, "dispenserId", candidate.dispenser_id, sizeof(candidate.dispenser_id)) &&
         copy_string(root, "moduleId", candidate.module_id, sizeof(candidate.module_id)) &&
@@ -106,6 +107,17 @@ esp_err_t module_status_parse(const char *json, size_t length, module_status_t *
         mqtt_state(candidate.state) != NULL &&
         cJSON_IsNumber(weight) && isfinite(weight->valuedouble) && weight->valuedouble >= 0 &&
         cJSON_IsBool(ir);
+    if (valid && request != NULL) {
+        valid = cJSON_IsNumber(request) && request->valuedouble >= 1 &&
+            request->valuedouble <= UINT32_MAX && floor(request->valuedouble) == request->valuedouble;
+        if (valid) candidate.request_id = (uint32_t)request->valuedouble;
+    }
+    if (valid && strcmp(candidate.state, "dispenseSucceeded") == 0) {
+        valid = candidate.request_id != 0 && cJSON_IsTrue(ir) && strcmp(candidate.fault, "none") == 0;
+    }
+    if (valid && strcmp(candidate.state, "dispenseFailed") == 0) {
+        valid = candidate.request_id != 0;
+    }
     if (valid) {
         candidate.weight_grams = weight->valuedouble;
         candidate.ir_detected = cJSON_IsTrue(ir);

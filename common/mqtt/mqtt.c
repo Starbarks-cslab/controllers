@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
 #include "mqtt_client.h"
@@ -63,10 +64,17 @@ esp_err_t mqtt_init(void)
         return ESP_FAIL;
     }
 
-    const esp_mqtt_client_config_t config = {
+    esp_mqtt_client_config_t config = {
         .broker.address.uri = CONFIG_MACHINE_MQTT_BROKER_URI,
         .credentials.client_id = client_id,
     };
+    if (strncmp(CONFIG_MACHINE_MQTT_BROKER_URI, "mqtts://", 8) == 0) {
+        config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+    }
+#ifdef CONFIG_MACHINE_MQTT_PASSWORD
+    config.credentials.username = CONFIG_MACHINE_MQTT_USERNAME;
+    config.credentials.authentication.password = CONFIG_MACHINE_MQTT_PASSWORD;
+#endif
     client = esp_mqtt_client_init(&config);
     if (client == NULL) {
         ESP_LOGE(TAG, "Cannot create MQTT client");

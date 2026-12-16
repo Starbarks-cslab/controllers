@@ -13,3 +13,6 @@ comm-test.sdkconfig
 
 # Local settings of the test projects (Wi-Fi and broker passwords)
 sdkconfig.local
+
+# Local communication settings of the module controller (Wi-Fi and broker passwords)
+module-controller/main/communication/config_comm.h

@@ -5,7 +5,9 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | Folder | Role | Chip |
 |---|---|---|
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
-| `module-controller/` | One per capsule flavor: BLE status with zero-valued sensor readings | ESP32-C3 (4 MB flash) |
+| `module-controller/` | One per capsule flavor: dispense, verify and publish status using physical or simulated peripherals | ESP32-C3 (4 MB flash) |
+
+The [Windows HIL bench](simulation/README.md) runs the rail mechanics in native MuJoCo, connects to both boards and displays S3 LVGL pixels. See the [C3 guide](module-controller/README.md) for the separate USB HIL configuration.
 
 Using UTC synchronization from `pool.ntp.org`
 

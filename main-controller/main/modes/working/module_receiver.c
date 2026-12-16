@@ -34,6 +34,10 @@ void module_receiver_task(void *arg)
                      status.module_id, status.dispenser_id);
             continue;
         }
+        if (!ble_accept_status(&message, &status)) {
+            ESP_LOGW(TAG, "Ignored stale, duplicate or unmatched indication for %s", status.module_id);
+            continue;
+        }
         ESP_LOGI(TAG, "module=%s weight=%.3f g state=%s ir=%s fault=%s",
                  status.module_id, status.weight_grams, status.state,
                  status.ir_detected ? "true" : "false", status.fault);

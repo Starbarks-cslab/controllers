@@ -35,6 +35,7 @@ void app_main(void)
 
     dispense_queue = create_queue(sizeof(dispense_command_t));
     check_queue = create_queue(sizeof(dispense_command_t));
+    peripherals_init();
 
     start_task(sensors_task, "sensors", SENSORS_STACK, SENSORS_PRIORITY);
     start_task(dispenser_task, "dispenser", DISPENSER_STACK, DISPENSER_PRIORITY);
