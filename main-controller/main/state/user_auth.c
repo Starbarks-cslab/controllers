@@ -51,3 +51,10 @@ void user_auth_clear(void)
     memset(&current, 0, sizeof(current));
     portEXIT_CRITICAL(&auth_lock);
 }
+
+void user_auth_record_dispense(void)
+{
+    portENTER_CRITICAL(&auth_lock);
+    if (current.remaining_capsules > 0) --current.remaining_capsules;
+    portEXIT_CRITICAL(&auth_lock);
+}

@@ -1,0 +1,75 @@
+#pragma once
+
+/* Communication settings of the module controller: identity, Wi-Fi, MQTT and
+ * BLE. This file holds passwords and is not committed; copy
+ * config_comm.h.example to config_comm.h and fill it in. */
+
+/* ---- Identity ------------------------------------------------------------ */
+
+/* Letters, digits, '-' and '_' only, 1-32 characters. They are part of the
+ * MQTT topics and of the status payloads. */
+#define COMM_DISPENSER_ID           "demo-dispenser"
+#define COMM_MODULE_ID              "demo-module-espresso"
+#define COMM_FLAVOR_ID              "espresso"
+
+/* ---- Wi-Fi --------------------------------------------------------------- */
+
+/* A WPA2/WPA3 personal network (router or phone hotspot), not eduroam. */
+#define COMM_WIFI_SSID              "my-network"
+#define COMM_WIFI_PASSWORD          "my-password"
+
+/* How long comm_wifi_wait_connected() waits by default. */
+#define COMM_WIFI_CONNECT_TIMEOUT_MS 30000
+/* Reconnection back-off after a disconnect: doubles from MIN up to MAX. */
+#define COMM_WIFI_RETRY_MIN_MS      1000
+#define COMM_WIFI_RETRY_MAX_MS      30000
+
+/* ---- MQTT ---------------------------------------------------------------- */
+
+/* mqtts:// uses TLS with the ESP-IDF certificate bundle; mqtt:// is plain TCP
+ * (e.g. mqtt://<pi-address>:1883 on the Pi's own network). */
+#define COMM_MQTT_URI               "mqtts://pi5-lab00.tail2247b2.ts.net:8443"
+/* From /srv/dispenser/broker/credentials.env on the Pi. */
+#define COMM_MQTT_USERNAME          "module-controller"
+#define COMM_MQTT_PASSWORD          ""
+/* The client ID is this prefix followed by the station MAC address. */
+#define COMM_MQTT_CLIENT_ID_PREFIX  "module-controller-"
+#define COMM_MQTT_KEEPALIVE_S       30
+#define COMM_MQTT_QOS               1
+/* Bytes of unacknowledged messages kept for retransmission. */
+#define COMM_MQTT_OUTBOX_LIMIT      4096
+
+#define COMM_MQTT_TOPIC_BASE        "capsule-dispenser/v1/" COMM_DISPENSER_ID
+/* Retained module status (same topic as the communication test). */
+#define COMM_MQTT_STATUS_TOPIC      COMM_MQTT_TOPIC_BASE "/modules/" COMM_MODULE_ID "/status"
+/* Dispense results and faults. */
+#define COMM_MQTT_EVENTS_TOPIC      COMM_MQTT_TOPIC_BASE "/events"
+/* Commands to this module. The broker ACL must let module-controller read it. */
+#define COMM_MQTT_COMMAND_TOPIC     COMM_MQTT_TOPIC_BASE "/modules/" COMM_MODULE_ID "/commands"
+
+/* ---- BLE (GATT peripheral, the main controller is the central) ----------- */
+
+/* GAP name, sent in the scan response (max. 31 characters). */
+#define COMM_BLE_DEVICE_NAME        "SCD-" COMM_MODULE_ID
+#define COMM_BLE_PREFERRED_MTU      256
+
+/* 128-bit UUIDs, little-endian byte order as BLE_UUID128_INIT expects. The
+ * service and status UUIDs must match common/ble/ble.c on the main controller. */
+#define COMM_BLE_SERVICE_UUID \
+    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f, \
+    0x77, 0x4e, 0xc5, 0x2d, 0x00, 0x00, 0xe1, 0xa5
+/* Module status: read and indicate. */
+#define COMM_BLE_STATUS_UUID \
+    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f, \
+    0x77, 0x4e, 0xc5, 0x2d, 0x02, 0x00, 0xe1, 0xa5
+/* Commands from the main controller (e.g. dispense): write. */
+#define COMM_BLE_COMMAND_UUID \
+    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f, \
+    0x77, 0x4e, 0xc5, 0x2d, 0x03, 0x00, 0xe1, 0xa5
+
+/* ---- Messages ------------------------------------------------------------ */
+
+/* Largest command accepted over BLE or MQTT, in bytes. */
+#define COMM_COMMAND_MAX_LEN        128
+/* Largest status payload kept for BLE reads, in bytes. */
+#define COMM_STATUS_MAX_LEN         256

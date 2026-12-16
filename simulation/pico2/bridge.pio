@@ -1,0 +1,32 @@
+.program hx711
+.wrap_target
+    pull block
+    wait 0 pin 0
+    set x, 23
+    set pins, 0         ; sample ready
+bitloop:
+    wait 1 pin 0
+    out pins, 1         ; MSB first
+    wait 0 pin 0
+    jmp x-- bitloop
+    wait 1 pin 0        ; 25th pulse selects A/128
+    set pins, 1
+    wait 0 pin 0
+    in null, 32
+    push block          ; acknowledge a complete read, not just FIFO consumption
+.wrap
+
+.program servo
+.wrap_target
+wrap_start:
+    wait 0 pin 0
+    mov x, ~null
+    wait 1 pin 0
+measure:
+    jmp pin high
+    mov isr, ~x
+    push noblock
+    jmp wrap_start
+high:
+    jmp x-- measure     ; two cycles per microsecond at 2 MHz
+.wrap

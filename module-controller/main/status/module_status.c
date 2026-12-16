@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <inttypes.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,12 +29,80 @@ static uint16_t status_handle;
 static atomic_uint_fast16_t connection = BLE_HS_CONN_HANDLE_NONE;
 static atomic_bool subscribed;
 
+typedef struct {
+    uint32_t id;
+    unsigned reports;
+    const char *fault;
+    bool detected;
+} operation_t;
+
+static portMUX_TYPE operation_lock = portMUX_INITIALIZER_UNLOCKED;
+static operation_t operation;
+
+void module_complete(uint32_t request_id, const char *fault, bool detected)
+{
+    portENTER_CRITICAL(&operation_lock);
+    operation = (operation_t){
+        .id = request_id, .reports = 2, .fault = fault, .detected = detected,
+    };
+    portEXIT_CRITICAL(&operation_lock);
+    ESP_LOGI(TAG, "request=%" PRIu32 " result=%s", request_id, fault ? fault : "success");
+}
+
 static ble_uuid128_t service_uuid = BLE_UUID128_INIT(
     0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
     0x77, 0x4e, 0xc5, 0x2d, 0x00, 0x00, 0xe1, 0xa5);
 static const ble_uuid128_t status_uuid = BLE_UUID128_INIT(
     0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
     0x77, 0x4e, 0xc5, 0x2d, 0x02, 0x00, 0xe1, 0xa5);
+static const ble_uuid128_t command_uuid = BLE_UUID128_INIT(
+    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
+    0x77, 0x4e, 0xc5, 0x2d, 0x01, 0x00, 0xe1, 0xa5);
+
+static int command_access(uint16_t conn_handle, uint16_t attr_handle,
+                          struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    static const char prefix[] =
+        "{\"command\":\"dispense\",\"dispenserId\":\"" CONFIG_MODULE_DISPENSER_ID
+        "\",\"moduleId\":\"" CONFIG_MODULE_ID "\",\"requestId\":";
+    if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR || !atomic_load(&subscribed) ||
+        conn_handle != atomic_load(&connection) || ble_att_mtu(conn_handle) < 256)
+        return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+
+    char json[sizeof(prefix) + 10];
+    uint16_t length = OS_MBUF_PKTLEN(ctxt->om);
+    if (length <= sizeof(prefix) || length > sizeof(json) ||
+        ble_hs_mbuf_to_flat(ctxt->om, json, sizeof(json), &length) ||
+        memcmp(json, prefix, sizeof(prefix) - 1) || json[length - 1] != '}' ||
+        json[sizeof(prefix) - 1] == '0') return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    uint64_t id = 0;
+    for (size_t i = sizeof(prefix) - 1; i + 1 < length; ++i) {
+        if (json[i] < '0' || json[i] > '9') return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        id = id * 10 + json[i] - '0';
+    }
+    if (id > UINT32_MAX) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+
+    // NimBLE serializes callbacks. Retain recent IDs across reconnects.
+    static uint32_t recent[32];
+    static size_t next;
+    for (size_t i = 0; i < sizeof(recent) / sizeof(recent[0]); ++i)
+        if (recent[i] == id) return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+    dispense_command_t command = {.request_id = id, .before = sensors_snapshot()};
+    if (sensors_fault(command.before)) return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+    portENTER_CRITICAL(&operation_lock);
+    bool busy = operation.id != 0;
+    if (!busy) operation = (operation_t){.id = id};
+    portEXIT_CRITICAL(&operation_lock);
+    if (busy) return BLE_ATT_ERR_INSUFFICIENT_RES;
+    if (xQueueSend(dispense_queue, &command, 0) != pdTRUE) {
+        portENTER_CRITICAL(&operation_lock);
+        operation = (operation_t){0};
+        portEXIT_CRITICAL(&operation_lock);
+        return BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    recent[next++ % (sizeof(recent) / sizeof(recent[0]))] = id;
+    return 0;
+}
 
 static int status_access(uint16_t conn_handle, uint16_t attr_handle,
                          struct ble_gatt_access_ctxt *ctxt, void *arg)
@@ -55,6 +124,11 @@ static const struct ble_gatt_svc_def services[] = {
                 .access_cb = status_access,
                 .flags = BLE_GATT_CHR_F_INDICATE,
                 .val_handle = &status_handle,
+            },
+            {
+                .uuid = &command_uuid.u,
+                .access_cb = command_access,
+                .flags = BLE_GATT_CHR_F_WRITE,
             },
             {0},
         },
@@ -194,13 +268,21 @@ static void publish_status(void)
         return;
     }
 
+    portENTER_CRITICAL(&operation_lock);
+    operation_t current = operation;
+    portEXIT_CRITICAL(&operation_lock);
+    sensor_snapshot_t sample = sensors_snapshot();
+    const char *fault = current.id ? current.fault : sensors_fault(sample);
     module_status_t status = {
-        .state = "idle",
-        .fault = "none",
-        .weight_grams = 0,
-        .ir_detected = false,
+        .weight_grams = sample.valid && sample.frame.mg > 0 ? sample.frame.mg / 1000.0 : 0,
+        .ir_detected = current.reports ? current.detected : sample.valid && sample.frame.blocked,
     };
-    
+    strcpy(status.fault, fault ? fault : "none");
+    strcpy(status.state, current.reports ? (fault ? "dispenseFailed" : "dispenseSucceeded") :
+                         current.id ? "dispensing" : fault ? "fault" : "idle");
+    char request[32] = "";
+    if (current.id) snprintf(request, sizeof(request), ",\"requestId\":%" PRIu32, current.id);
+
     strcpy(status.dispenser_id, CONFIG_MODULE_DISPENSER_ID);
     strcpy(status.module_id, CONFIG_MODULE_ID);
     esp_err_t err = time_sync_utc(status.timestamp, sizeof(status.timestamp));
@@ -222,14 +304,14 @@ static void publish_status(void)
         strcpy(timestamp, "null");
     }
 
-    char payload[256];
+    char payload[MODULE_STATUS_JSON_SIZE];
     int length = snprintf(payload, sizeof(payload),
                           "{\"dispenserId\":\"%s\",\"moduleId\":\"%s\","
                           "\"timestamp\":%s,\"state\":\"%s\","
-                          "\"weightGrams\":%.3f,\"irDetected\":%s,\"fault\":\"%s\"}",
+                          "\"weightGrams\":%.3f,\"irDetected\":%s,\"fault\":\"%s\"%s}",
                           status.dispenser_id, status.module_id, timestamp,
                           status.state, status.weight_grams,
-                          status.ir_detected ? "true" : "false", status.fault);
+                          status.ir_detected ? "true" : "false", status.fault, request);
     if (length < 0 || (size_t)length >= sizeof(payload)) {
         ESP_LOGE(TAG, "Module status exceeds payload buffer");
         return;
@@ -248,6 +330,11 @@ static void publish_status(void)
     if (rc != 0) {
         ESP_LOGW(TAG, "Cannot indicate module status: %d", rc);
     } else {
+        if (current.reports) {
+            portENTER_CRITICAL(&operation_lock);
+            if (--operation.reports == 0) operation = (operation_t){0};
+            portEXIT_CRITICAL(&operation_lock);
+        }
         ESP_LOGI(TAG, "Published status: %s", payload);
     }
 }

@@ -37,13 +37,12 @@ void app_main(void)
     ESP_LOGI(TAG, "module controller starting");
 
 #if CONFIG_COMM_TEST_ENABLED
-    ESP_LOGI(TAG, "communication test build: the normal tasks are not started");
     comm_test_start(COMM_TEST_ROLE_MODULE);
     return;
 #endif
-
     dispense_queue = create_queue(sizeof(dispense_command_t));
     check_queue = create_queue(sizeof(dispense_command_t));
+    peripherals_init();
 
     start_task(sensors_task, "sensors", SENSORS_STACK, SENSORS_PRIORITY);
     start_task(dispenser_task, "dispenser", DISPENSER_STACK, DISPENSER_PRIORITY);

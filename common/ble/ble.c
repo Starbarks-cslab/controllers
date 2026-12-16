@@ -1,9 +1,11 @@
 #include "ble/ble.h"
 
-#include <stdint.h>
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #include "esp_log.h"
 #include "sdkconfig.h"
@@ -23,6 +25,9 @@ static ble_module_callback_t module_callback;
 static const ble_uuid128_t service_uuid = BLE_UUID128_INIT(
     0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
     0x77, 0x4e, 0xc5, 0x2d, 0x00, 0x00, 0xe1, 0xa5);
+static const ble_uuid128_t command_uuid = BLE_UUID128_INIT(
+    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
+    0x77, 0x4e, 0xc5, 0x2d, 0x01, 0x00, 0xe1, 0xa5);
 static const ble_uuid128_t status_uuid = BLE_UUID128_INIT(
     0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
     0x77, 0x4e, 0xc5, 0x2d, 0x02, 0x00, 0xe1, 0xa5);
@@ -34,12 +39,198 @@ typedef struct {
     uint16_t service_start;
     uint16_t service_end;
     uint16_t status_handle;
+    uint16_t command_handle;
     uint16_t descriptor_end;
     uint16_t cccd_handle;
-    bool subscribed;
+    uint32_t link_id;
 } module_peer_t;
 
 static module_peer_t peers[CONFIG_BT_NIMBLE_MAX_CONNECTIONS];
+
+/* NimBLE owns peers. Other tasks see only these locked, generation-tagged
+ * routes: a connection handle can be reused while an indication is queued. */
+typedef struct {
+    uint32_t link_id;
+    char dispenser_id[33];
+    char module_id[33];
+    TickType_t received;
+    double weight;
+    bool writable;
+    bool idle;
+} module_route_t;
+
+static module_route_t routes[CONFIG_BT_NIMBLE_MAX_CONNECTIONS];
+static uint32_t next_link;
+static struct ble_npl_event write_event;
+static struct {
+    uint32_t id;
+    uint32_t link_id;
+    TickType_t started;
+    bool sent;
+    esp_err_t result;
+    char reason[96];
+} command;
+
+/* Three missed 1 s indications; 9 s cycle + 1 s report + 2 s margin. */
+#define FRESH_TICKS pdMS_TO_TICKS(3000)
+#define RESULT_TICKS pdMS_TO_TICKS(12000)
+
+static void finish_locked(esp_err_t result, const char *reason)
+{
+    command.result = result;
+    strlcpy(command.reason, reason, sizeof(command.reason));
+}
+
+static bool pending_locked(TickType_t now)
+{
+    if (command.result != ESP_ERR_NOT_FINISHED) return false;
+    if (now - command.started < RESULT_TICKS) return true;
+    finish_locked(ESP_ERR_TIMEOUT, "Dispense timed out");
+    return false;
+}
+
+bool ble_accept_status(const ble_module_message_t *message, const module_status_t *status)
+{
+    const bool success = strcmp(status->state, "dispenseSucceeded") == 0;
+    const bool terminal = success || strcmp(status->state, "dispenseFailed") == 0;
+    bool accepted = false;
+    portENTER_CRITICAL(&status_lock);
+    for (size_t i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; ++i) {
+        module_route_t *route = &routes[i];
+        if (!route->link_id || route->link_id != message->link_id) continue;
+        if (route->module_id[0] && strcmp(route->module_id, status->module_id)) break;
+        if (terminal) {
+            if (command.link_id != route->link_id || !command.sent ||
+                command.id != status->request_id || !pending_locked(xTaskGetTickCount())) break;
+            finish_locked(success ? ESP_OK : ESP_FAIL, success ? "Dispensed" :
+                          strcmp(status->fault, "none") ? status->fault : "Dispense failed");
+        }
+        memcpy(route->module_id, status->module_id, sizeof(route->module_id));
+        memcpy(route->dispenser_id, status->dispenser_id, sizeof(route->dispenser_id));
+        route->received = message->received_tick;
+        route->weight = status->weight_grams;
+        route->idle = route->writable && status->weight_grams > 0 && strcmp(status->state, "idle") == 0 &&
+                      strcmp(status->fault, "none") == 0 && !status->ir_detected &&
+                      !(command.link_id == route->link_id && command.result == ESP_ERR_NOT_FINISHED);
+        accepted = true;
+        break;
+    }
+    portEXIT_CRITICAL(&status_lock);
+    return accepted;
+}
+
+static module_route_t *find_locked(const char *module_id, TickType_t now)
+{
+    module_route_t *found = NULL;
+    for (size_t i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; ++i) {
+        module_route_t *route = &routes[i];
+        if (route->link_id && !strcmp(route->module_id, module_id) &&
+            now - route->received < FRESH_TICKS) {
+            if (found) return NULL; /* Ambiguous identity. */
+            found = route;
+        }
+    }
+    return found;
+}
+
+bool ble_module_available(const char *module_id, double *weight_grams)
+{
+    portENTER_CRITICAL(&status_lock);
+    module_route_t *route = find_locked(module_id, xTaskGetTickCount());
+    *weight_grams = route ? route->weight : 0;
+    bool available = route && route->idle;
+    portEXIT_CRITICAL(&status_lock);
+    return available;
+}
+
+static int on_written(uint16_t connection, const struct ble_gatt_error *error,
+                      struct ble_gatt_attr *attr, void *arg)
+{
+    (void)connection;
+    (void)attr;
+    uint32_t id = (uintptr_t)arg;
+    if (error->status) {
+        portENTER_CRITICAL(&status_lock);
+        if (command.id == id && pending_locked(xTaskGetTickCount())) {
+            finish_locked(ESP_FAIL, "Module rejected command or write failed");
+        }
+        portEXIT_CRITICAL(&status_lock);
+    }
+    ESP_LOGI(TAG, "Dispense write request=%" PRIu32 " ATT status=%d", id, error->status);
+    return 0;
+}
+
+static void send_command(struct ble_npl_event *event)
+{
+    (void)event;
+    uint32_t id = 0;
+    module_route_t target = {0};
+    module_peer_t *peer = NULL;
+    portENTER_CRITICAL(&status_lock);
+    if (pending_locked(xTaskGetTickCount()) && !command.sent) {
+        for (size_t i = 0; i < CONFIG_BT_NIMBLE_MAX_CONNECTIONS; ++i) {
+            if (routes[i].link_id != command.link_id) continue;
+            id = command.id;
+            target = routes[i];
+            peer = &peers[i];
+            command.sent = true;
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&status_lock);
+    if (!peer) return;
+    /* Both identifiers passed module_status_parse's bounded ID alphabet. */
+    char json[192];
+    int length = snprintf(json, sizeof(json),
+        "{\"command\":\"dispense\",\"dispenserId\":\"%s\",\"moduleId\":\"%s\",\"requestId\":%" PRIu32 "}",
+        target.dispenser_id, target.module_id, id);
+    if (length <= 0 || (size_t)length >= sizeof(json) ||
+        ble_gattc_write_flat(peer->connection, peer->command_handle, json, length,
+                             on_written, (void *)(uintptr_t)id) != 0) {
+        portENTER_CRITICAL(&status_lock);
+        if (command.id == id && pending_locked(xTaskGetTickCount())) {
+            finish_locked(ESP_FAIL, "Cannot start BLE write");
+        }
+        portEXIT_CRITICAL(&status_lock);
+    }
+}
+
+esp_err_t ble_dispense(const char *module_id, uint32_t request_id)
+{
+    if (!module_id || !request_id) return ESP_ERR_INVALID_ARG;
+    portENTER_CRITICAL(&status_lock);
+    TickType_t now = xTaskGetTickCount();
+    module_route_t *route = find_locked(module_id, now);
+    bool accepted = route && route->idle && !command.id;
+    if (accepted) {
+        command.id = request_id;
+        command.link_id = route->link_id;
+        command.started = now;
+        command.sent = false;
+        command.result = ESP_ERR_NOT_FINISHED;
+        route->idle = false;
+    }
+    portEXIT_CRITICAL(&status_lock);
+    if (!accepted) return ESP_ERR_INVALID_STATE;
+    ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &write_event);
+    return ESP_OK;
+}
+
+esp_err_t ble_dispense_result(uint32_t request_id, char *reason, size_t size)
+{
+    if (!request_id || !reason || !size) return ESP_ERR_INVALID_ARG;
+    portENTER_CRITICAL(&status_lock);
+    esp_err_t result = ESP_ERR_INVALID_STATE;
+    if (command.id == request_id) {
+        if (!pending_locked(xTaskGetTickCount())) {
+            strlcpy(reason, command.reason, size);
+            command.id = 0;
+        }
+        result = command.result;
+    }
+    portEXIT_CRITICAL(&status_lock);
+    return result;
+}
 
 static void set_ready(bool value)
 {
@@ -103,7 +294,14 @@ static int on_subscribed(uint16_t conn_handle, const struct ble_gatt_error *erro
     if (error->status != 0) {
         fail_peer(peer, "Status subscription", error->status);
     } else {
-        peer->subscribed = true;
+        if (++next_link == 0) ++next_link;
+        peer->link_id = next_link;
+        portENTER_CRITICAL(&status_lock);
+        routes[peer - peers] = (module_route_t){
+            .link_id = next_link,
+            .writable = peer->command_handle != 0,
+        };
+        portEXIT_CRITICAL(&status_lock);
         ESP_LOGI(TAG, "Subscribed to module status on connection %u", peer->connection);
     }
     return 0;
@@ -137,6 +335,10 @@ static int on_characteristic(uint16_t conn_handle, const struct ble_gatt_error *
 {
     module_peer_t *peer = arg;
     if (error->status == 0) {
+        if (ble_uuid_cmp(&characteristic->uuid.u, &command_uuid.u) == 0 &&
+            (characteristic->properties & BLE_GATT_CHR_PROP_WRITE)) {
+            peer->command_handle = characteristic->val_handle;
+        }
         if (ble_uuid_cmp(&characteristic->uuid.u, &status_uuid.u) == 0 &&
             (characteristic->properties & BLE_GATT_CHR_PROP_INDICATE)) {
             peer->status_handle = characteristic->val_handle;
@@ -264,13 +466,19 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "Module disconnected: %d", event->disconnect.reason);
+        portENTER_CRITICAL(&status_lock);
+        routes[peer - peers] = (module_route_t){0};
+        if (command.link_id == peer->link_id && pending_locked(xTaskGetTickCount())) {
+            finish_locked(ESP_FAIL, "Module disconnected");
+        }
+        portEXIT_CRITICAL(&status_lock);
         memset(peer, 0, sizeof(*peer));
         start_scan();
         break;
     case BLE_GAP_EVENT_NOTIFY_RX:
-        if (peer->subscribed && event->notify_rx.indication &&
+        if (peer->link_id && event->notify_rx.indication &&
             event->notify_rx.attr_handle == peer->status_handle) {
-            ble_module_message_t message = {0};
+            ble_module_message_t message = {.link_id = peer->link_id, .received_tick = xTaskGetTickCount()};
             message.length = OS_MBUF_PKTLEN(event->notify_rx.om);
             if (message.length == 0 || message.length >= sizeof(message.json)) {
                 ESP_LOGW(TAG, "Invalid BLE status length: %u", (unsigned)message.length);
@@ -290,6 +498,10 @@ static int gap_event(struct ble_gap_event *event, void *arg)
 static void on_reset(int reason)
 {
     set_ready(false);
+    portENTER_CRITICAL(&status_lock);
+    memset(routes, 0, sizeof(routes));
+    if (pending_locked(xTaskGetTickCount())) finish_locked(ESP_FAIL, "BLE reset");
+    portEXIT_CRITICAL(&status_lock);
     memset(peers, 0, sizeof(peers));
     ESP_LOGE(TAG, "BLE host reset (reason %d)", reason);
 }
@@ -330,6 +542,7 @@ esp_err_t ble_init(ble_module_callback_t callback)
         return ESP_FAIL;
     }
     module_callback = callback;
+    ble_npl_event_init(&write_event, send_command, NULL);
 
     ble_hs_cfg.reset_cb = on_reset;
     ble_hs_cfg.sync_cb = on_sync;

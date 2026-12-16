@@ -1,28 +1,31 @@
-/* C3-02 Dispenser: physically dispenses a capsule with the servo motor. */
-
-#include <inttypes.h>
-
-#include "esp_log.h"
-
+#include "esp_timer.h"
 #include "tasks.h"
-
-static const char *TAG = "C3-02 dispenser";
+#if !CONFIG_MODULE_USB_HIL
+#include "peripherals/ir-sensor/ir_sensor.h"
+#endif
 
 void dispenser_task(void *arg)
 {
     dispense_command_t command;
-
-    ESP_LOGI(TAG, "started, waiting for dispense commands");
     for (;;) {
-        /* TODO: the BLE write callback posts to this queue. */
         xQueueReceive(dispense_queue, &command, portMAX_DELAY);
-        /* TODO: move the servo. */
-        ESP_LOGI(TAG, "dispense request=%" PRIu32, command.request_id);
-
-        /* Ask C3-03 to verify that the capsule came out. */
-        if (xQueueSend(check_queue, &command, 0) != pdTRUE) {
-            ESP_LOGW(TAG, "check queue full, request=%" PRIu32 " not verified",
-                     command.request_id);
+        sensor_snapshot_t sample = sensors_snapshot();
+        const char *fault = sensors_fault(sample);
+        if (sample.epoch != command.before.epoch) fault = "stale";
+#if !CONFIG_MODULE_USB_HIL
+        ir_sensor_flush();
+        if (ir_sensor_is_blocked()) fault = "blocked";
+#endif
+        command.before = sample;
+        command.armed_us = esp_timer_get_time();
+        if (fault) {
+            module_complete(command.request_id, fault, false);
+        } else if (!peripherals_dispense(&command)) {
+            module_complete(command.request_id, "motion", false);
+        } else {
+            command.completed_us = esp_timer_get_time();
+            if (xQueueSend(check_queue, &command, 0) != pdTRUE)
+                module_complete(command.request_id, "queue", false);
         }
     }
 }

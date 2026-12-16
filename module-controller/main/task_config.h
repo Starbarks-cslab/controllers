@@ -7,7 +7,7 @@
 
 #define SENSORS_PRIORITY         4
 #define SENSORS_STACK            4096
-#define SENSORS_PERIOD_MS        1000
+#define SENSORS_PERIOD_MS        100
 
 #define DISPENSER_PRIORITY       6
 #define DISPENSER_STACK          4096
@@ -19,4 +19,4 @@
 #define SELF_TEST_STACK          4096
 #define SELF_TEST_PERIOD_MS      10000
 
-#define QUEUE_LENGTH             4
+#define QUEUE_LENGTH             1

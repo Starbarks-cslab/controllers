@@ -2,6 +2,14 @@ cmake_minimum_required(VERSION 3.22)
 
 set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../common")
 
+if(MODULE_HIL)
+    if(COMM_TEST OR CMAKE_BINARY_DIR STREQUAL "${CMAKE_CURRENT_LIST_DIR}/build")
+        message(FATAL_ERROR "Use -B build-hil -D MODULE_HIL=1 separately from communication tests")
+    endif()
+    set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+    set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults" "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.hil")
+endif()
+
 # Communication test build (make comm-test): adds the local settings in
 # ../comm-test.sdkconfig and keeps its configuration inside its own build
 # folder, regenerated on every configure so edited settings always apply.

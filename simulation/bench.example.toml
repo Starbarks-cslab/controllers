@@ -1,0 +1,16 @@
+# For USB mirroring replace listen with lcd_port = "COM10" and move
+# the module below to its own port. For TCP use the PC's LAN address.
+listen = "127.0.0.1:47832"
+baud = 115200
+s3 = "COM9"
+
+[[modules]]
+id = "demo-module-espresso"
+port = "COM10"
+# For the GPIO bridge, use the Pico 2 COM port above and uncomment:
+# pico2 = true
+
+# Optional, read-only C3 terminals when using a Pico. Repeat for more tabs.
+# [[module_logs]]
+# id = "espresso"
+# port = "COM13"

@@ -1,5 +1,15 @@
 menu "Module controller"
 
+config MODULE_USB_HIL
+    bool "Use virtual peripherals over USB Serial/JTAG (no physical servo)"
+    depends on ESP_CONSOLE_USB_SERIAL_JTAG
+    default n
+
+config MODULE_CAPSULE_MG
+    int "Nominal capsule mass (mg)"
+    range 100 100000
+    default 6000
+
 config MODULE_WIFI_SSID
     string "Wi-Fi SSID for UTC synchronization"
     default ""
