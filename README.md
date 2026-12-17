@@ -38,6 +38,15 @@ With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi, run 
 For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
 Run `python3 tools/mockgui/mockgui.py` to interact with the machine without hardware
 
+## Scheduling analysis
+
+The main controller has an optional [SystemView analysis workflow](main-controller/analysis/README.md).
+Use `make analysis-build`, `make analysis-flash PORT=<port>`, then
+`make analysis-capture` from `main-controller/` to record both cores over native
+USB JTAG. Normal builds keep analysis disabled.
+The [task timeline viewer](tools/analysis/README.md) supports live viewing and
+replay of persisted captures. Serial captures default to one minute.
+
 ## Tests
 
 Hardware and server reachability tests in `tests/`
