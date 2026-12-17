@@ -12,6 +12,7 @@
 #include "esp_random.h"
 
 #include "ble/ble.h"
+#include "ble/module_status.h"
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
 #include "state/user_auth.h"
