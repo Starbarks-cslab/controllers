@@ -115,7 +115,6 @@ void app_main(void)
 
     user_input_queue = create_queue(sizeof(input_event_t));
 
-    start_task(user_input_task, "user_input", USER_INPUT_STACK, USER_INPUT_PRIORITY, USER_INPUT_CORE);
 #if CONFIG_MACHINE_MOCK_INPUT
     err = input_driver_start(user_input_queue);
     if (err != ESP_OK) {
@@ -126,4 +125,5 @@ void app_main(void)
     start_task(data_dispatcher_task, "data_dispatch", DATA_DISPATCHER_STACK, DATA_DISPATCHER_PRIORITY, DATA_DISPATCHER_CORE);
     start_task(module_receiver_task, "module_receiver", MODULE_RECEIVER_STACK, MODULE_RECEIVER_PRIORITY, MODULE_RECEIVER_CORE);
     ESP_ERROR_CHECK(machine_state_send_event(MACHINE_EVENT_BOOT_COMPLETE));
+    start_task(user_input_task, "user_input", USER_INPUT_STACK, USER_INPUT_PRIORITY, USER_INPUT_CORE);
 }

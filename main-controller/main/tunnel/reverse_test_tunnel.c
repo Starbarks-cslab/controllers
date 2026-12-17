@@ -7,6 +7,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
+#include "task_config.h"
 
 static const char *TAG = "reverse_test_tunnel";
 static int local_listener = -1;
@@ -134,7 +135,7 @@ esp_err_t reverse_test_tunnel_start(void)
         close(local_listener);
         return ESP_FAIL;
     }
-    if (xTaskCreate(tunnel_task, "reverse_tunnel", 4096, NULL, 5, NULL) != pdPASS) {
+    if (xTaskCreatePinnedToCore(tunnel_task, "reverse_tunnel", 4096, NULL, 5, NULL, NETWORK_CORE) != pdPASS) {
         close(local_listener);
         close(relay_listener);
         return ESP_ERR_NO_MEM;

@@ -35,6 +35,7 @@ typedef struct {
     const char* state;
     const char* fault;
     const char* last_status;
+    bool ble_confirmed;
 
 } machine_module_t;
 
@@ -45,6 +46,12 @@ typedef struct {
     cJSON *json;
 } machine_snapshot_t;
 
-/* On success the snapshot owns json and its strings; on failure the caller owns json. */
+typedef enum {
+    MACHINE_STOCK_AVAILABLE,
+    MACHINE_STOCK_EMPTY,
+    MACHINE_STOCK_UNCERTAIN,
+} machine_stock_t;
+
+machine_stock_t machine_module_stock(const machine_module_t *module);
 esp_err_t machine_snapshot_parse(cJSON *json, machine_snapshot_t **snapshot);
 void machine_snapshot_delete(machine_snapshot_t *snapshot);

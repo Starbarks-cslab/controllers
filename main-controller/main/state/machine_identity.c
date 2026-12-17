@@ -1,15 +1,25 @@
 #include "machine_identity.h"
 
+#include <stdlib.h>
+#include <string.h>
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
 #include "esp_log.h"
 
+#include "ble/module_status.h"
 #include "service/service.h"
+
+typedef struct observed_module {
+    char module_id[MODULE_ID_MAX_LENGTH + 1];
+    struct observed_module *next;
+} observed_module_t;
 
 static const char *TAG = "machine_identity";
 static SemaphoreHandle_t identity_lock;
 static machine_snapshot_t *current;
+static observed_module_t *observed_modules;
 
 esp_err_t machine_identity_init(void)
 {
@@ -36,6 +46,36 @@ void machine_identity_release(void)
     configASSERT(given == pdTRUE);
 }
 
+esp_err_t machine_identity_observe_module(const char *module_id)
+{
+    if (!module_id) return ESP_ERR_INVALID_ARG;
+    size_t length = strnlen(module_id, MODULE_ID_MAX_LENGTH + 1);
+    if (length == 0 || length > MODULE_ID_MAX_LENGTH) return ESP_ERR_INVALID_ARG;
+
+    machine_identity_acquire();
+    observed_module_t *observed = observed_modules;
+    while (observed && strcmp(observed->module_id, module_id) != 0) observed = observed->next;
+    if (!observed) {
+        observed = malloc(sizeof(*observed));
+        if (!observed) {
+            machine_identity_release();
+            return ESP_ERR_NO_MEM;
+        }
+        memcpy(observed->module_id, module_id, length + 1);
+        observed->next = observed_modules;
+        observed_modules = observed;
+    }
+    if (current) {
+        for (size_t i = 0; i < current->module_count; ++i) {
+            if (strcmp(current->modules[i].module_id, module_id) == 0) {
+                current->modules[i].ble_confirmed = true;
+            }
+        }
+    }
+    machine_identity_release();
+    return ESP_OK;
+}
+
 esp_err_t machine_identity_refresh(int *status)
 {
     machine_snapshot_t *snapshot = NULL;
@@ -46,6 +86,14 @@ esp_err_t machine_identity_refresh(int *status)
 
     machine_identity_acquire();
     machine_snapshot_t *old = current;
+    for (size_t i = 0; i < snapshot->module_count; ++i) {
+        for (const observed_module_t *observed = observed_modules; observed; observed = observed->next) {
+            if (strcmp(snapshot->modules[i].module_id, observed->module_id) == 0) {
+                snapshot->modules[i].ble_confirmed = true;
+                break;
+            }
+        }
+    }
     current = snapshot;
     ESP_LOGI(TAG, "Updated configuration for %s with %u expected modules", snapshot->device.device_id, (unsigned)snapshot->module_count);
     machine_identity_release();

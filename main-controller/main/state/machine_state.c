@@ -1,5 +1,6 @@
 #include "machine_state.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -7,6 +8,8 @@
 
 static const char *TAG = "machine_state";
 static portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
+#define MAX_MACHINE_FAILURES 8
+static char failures[MAX_MACHINE_FAILURES][MACHINE_STATE_REASON_SIZE];
 
 static machine_state_snapshot_t current = {
     .state = MACHINE_BOOTING,
@@ -18,6 +21,21 @@ machine_state_snapshot_t machine_state_get(void)
     machine_state_snapshot_t snapshot = current;
     portEXIT_CRITICAL(&state_lock);
     return snapshot;
+}
+
+bool machine_state_has_failure(const char *reason)
+{
+    bool found = false;
+    if (!reason || !*reason) return false;
+    portENTER_CRITICAL(&state_lock);
+    for (size_t i = 0; i < MAX_MACHINE_FAILURES; ++i) {
+        if (strcmp(failures[i], reason) == 0) {
+            found = true;
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&state_lock);
+    return found;
 }
 
 const char* machine_state_name(machine_state_t state)
@@ -32,6 +50,40 @@ const char* machine_state_name(machine_state_t state)
     }
 }
 
+const char *machine_phase_name(machine_phase_t phase)
+{
+    switch (phase) {
+        case MACHINE_PHASE_LOGIN: return "LOGIN";
+        case MACHINE_PHASE_LOADING: return "LOADING";
+        case MACHINE_PHASE_SELECTION: return "SELECTION";
+        case MACHINE_PHASE_DISPENSING: return "DISPENSING";
+        default: return "??";
+    }
+}
+
+void machine_state_set_phase(machine_phase_t phase, const char *message)
+{
+    portENTER_CRITICAL(&state_lock);
+    machine_phase_t previous = current.phase;
+    current.phase = phase;
+    current.selected_index = 0;
+    current.message[0] = '\0';
+    if (message) strlcpy(current.message, message, sizeof(current.message));
+    portEXIT_CRITICAL(&state_lock);
+    ESP_LOGI(TAG, "%s -> %s%s%s", machine_phase_name(previous), machine_phase_name(phase),
+             message ? ": " : "", message ? message : "");
+}
+
+void machine_state_move(int32_t steps, size_t count)
+{
+    portENTER_CRITICAL(&state_lock);
+    int64_t index = (int64_t)current.selected_index + steps;
+    if (index >= (int64_t)count) index = (int64_t)count - 1;
+    if (index < 0) index = 0;
+    if (current.phase == MACHINE_PHASE_SELECTION) current.selected_index = (int16_t)index;
+    portEXIT_CRITICAL(&state_lock);
+}
+
 void machine_state_task(void *arg)
 {
     (void)arg;
@@ -44,62 +96,79 @@ void machine_state_task(void *arg)
         }
 
         machine_state_snapshot_t next = machine_state_get();
-        bool accepted = true;
         if (message.failure) {
             bool wifi_failure = strcmp(message.reason, WIFI_DISCONNECTED_REASON) == 0;
-            
             if (wifi_failure && wifi_is_connected())
                 continue;
-            
-            if (next.state == MACHINE_OUT_OF_SERVICE) {
-                if (wifi_failure || strcmp(next.reason, WIFI_DISCONNECTED_REASON) != 0)
-                    continue;
-            } else {
+            if (next.state != MACHINE_OUT_OF_SERVICE) {
                 recovery_state = next.state == MACHINE_WORKING ? MACHINE_IDLE : next.state;
             }
-            next.state = MACHINE_OUT_OF_SERVICE;
-            memcpy(next.reason, message.reason, sizeof(next.reason));
-            
+            portENTER_CRITICAL(&state_lock);
+            size_t index = 0;
+            while (index < MAX_MACHINE_FAILURES && failures[index][0] &&
+                   strcmp(failures[index], message.reason) != 0) ++index;
+            if (index < MAX_MACHINE_FAILURES) {
+                strlcpy(failures[index], message.reason, sizeof(failures[index]));
+            }
+            portEXIT_CRITICAL(&state_lock);
+            if (index == MAX_MACHINE_FAILURES) {
+                ESP_LOGE(TAG, "Cannot track another failure: %s", message.reason);
+                abort();
+            }
         } else if (message.recovery) {
-            if (next.state != MACHINE_OUT_OF_SERVICE || strcmp(next.reason, message.reason) != 0 ||
-                !wifi_is_connected())
+            if (strcmp(message.reason, WIFI_DISCONNECTED_REASON) == 0 && !wifi_is_connected())
                 continue;
-            next.state = recovery_state;
-            next.reason[0] = '\0';
+            portENTER_CRITICAL(&state_lock);
+            size_t index = 0;
+            while (index < MAX_MACHINE_FAILURES &&
+                   strcmp(failures[index], message.reason) != 0) ++index;
+            if (index < MAX_MACHINE_FAILURES) {
+                for (size_t i = index; i + 1 < MAX_MACHINE_FAILURES; ++i) {
+                    memcpy(failures[i], failures[i + 1], sizeof(failures[i]));
+                }
+                failures[MAX_MACHINE_FAILURES - 1][0] = '\0';
+            }
+            portEXIT_CRITICAL(&state_lock);
+            if (index == MAX_MACHINE_FAILURES) continue;
+            if (strcmp(message.reason, MACHINE_SERVER_ERROR_REASON) == 0) {
+                machine_state_set_phase(MACHINE_PHASE_LOGIN, "Budget service was unavailable; please try again");
+            }
         } else {
+            machine_state_t target;
             switch (message.event) {
             case MACHINE_EVENT_BOOT_COMPLETE:
-                if (next.state == MACHINE_BOOTING) next.state = MACHINE_IDLE;
-                else if (next.state == MACHINE_OUT_OF_SERVICE && recovery_state == MACHINE_BOOTING)
-                    recovery_state = MACHINE_IDLE;
-                else accepted = false;
+            case MACHINE_EVENT_WORK_FINISHED:
+                target = MACHINE_IDLE;
                 break;
             case MACHINE_EVENT_WORK_STARTED:
-                if (next.state == MACHINE_IDLE) next.state = MACHINE_WORKING;
-                else accepted = false;
-                break;
-            case MACHINE_EVENT_WORK_FINISHED:
-                if (next.state == MACHINE_WORKING) next.state = MACHINE_IDLE;
-                else accepted = false;
+                target = MACHINE_WORKING;
                 break;
             case MACHINE_EVENT_MAINTENANCE_REQUESTED:
-                if (next.state == MACHINE_IDLE) next.state = MACHINE_MAINTENANCE;
-                else accepted = false;
+                target = MACHINE_MAINTENANCE;
                 break;
             default:
-                accepted = false;
-                break;
+                ESP_LOGW(TAG, "Unknown machine event %d", (int)message.event);
+                continue;
+            }
+            if (next.state == MACHINE_OUT_OF_SERVICE) {
+                recovery_state = target;
+            } else {
+                next.state = target;
             }
         }
 
-        if (!accepted) {
-            ESP_LOGW(TAG, "Rejected event %d in state %s", (int)message.event, machine_state_name(next.state));
-            continue;
+        if (failures[0][0]) {
+            next.state = MACHINE_OUT_OF_SERVICE;
+            strlcpy(next.reason, failures[0], sizeof(next.reason));
+        } else if (next.state == MACHINE_OUT_OF_SERVICE) {
+            next.state = recovery_state;
+            next.reason[0] = '\0';
         }
 
+        /* The user flow is written concurrently; only touch what this task owns. */
         portENTER_CRITICAL(&state_lock);
-        current = next;
-
+        current.state = next.state;
+        memcpy(current.reason, next.reason, sizeof(current.reason));
         portEXIT_CRITICAL(&state_lock);
         ESP_LOGI(TAG, "state=%s reason=%s", machine_state_name(next.state), next.reason[0] ? next.reason : "none");
     }

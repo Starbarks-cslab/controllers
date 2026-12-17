@@ -13,6 +13,7 @@
 static const char *TAG = "mqtt";
 static const char *MAIN_STATUS_TOPIC_FORMAT = "capsule-dispenser/v1/%s/main/status";
 static const char *MODULE_STATUS_TOPIC_FORMAT = "capsule-dispenser/v1/%s/modules/%s/status";
+static const char *EVENT_TOPIC_FORMAT = "capsule-dispenser/v1/%s/events";
 static esp_mqtt_client_handle_t client;
 static char client_id[40];
 
@@ -175,5 +176,31 @@ esp_err_t mqtt_publish_module_status(const module_status_t *status, const char *
         ESP_LOGE(TAG, "Cannot queue module status to %s (MQTT result %d)", topic, message_id);
         return ESP_FAIL;
     }
+    return ESP_OK;
+}
+
+esp_err_t mqtt_publish_operation_event(const char *dispenser_id, const char *json)
+{
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Cannot publish event before MQTT initialization");
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (!dispenser_id || !*dispenser_id || strlen(dispenser_id) > 256 ||
+        strpbrk(dispenser_id, "/+#") || !json || !*json) {
+        ESP_LOGE(TAG, "Invalid event topic or payload");
+        return ESP_ERR_INVALID_ARG;
+    }
+    char topic[384];
+    int length = snprintf(topic, sizeof(topic), EVENT_TOPIC_FORMAT, dispenser_id);
+    if (length < 0 || (size_t)length >= sizeof(topic)) {
+        ESP_LOGE(TAG, "Event topic is too long");
+        return ESP_ERR_INVALID_SIZE;
+    }
+    int message_id = esp_mqtt_client_enqueue(client, topic, json, 0, 1, 0, true);
+    if (message_id < 0) {
+        ESP_LOGE(TAG, "Cannot queue event to %s (MQTT result %d)", topic, message_id);
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Queued event to %s (message %d)", topic, message_id);
     return ESP_OK;
 }

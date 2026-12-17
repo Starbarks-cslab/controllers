@@ -8,10 +8,12 @@
 #define MACHINE_STATE_PRIORITY      7
 #define MACHINE_STATE_STACK         4096
 
+#define NETWORK_CORE                0
+
 /* S3-01 User Input (aperiodic) */
 #define USER_INPUT_PRIORITY         6
 #define USER_INPUT_STACK            8192
-#define USER_INPUT_CORE             1
+#define USER_INPUT_CORE             NETWORK_CORE
 
 /* Development serial input */
 #define MOCK_INPUT_PRIORITY         5
@@ -21,14 +23,14 @@
 /* S3-02 Data Dispatcher (aperiodic) */
 #define DATA_DISPATCHER_PRIORITY    4
 #define DATA_DISPATCHER_STACK       8192
-#define DATA_DISPATCHER_CORE        0
+#define DATA_DISPATCHER_CORE        NETWORK_CORE
 
 #define MACHINE_STATUS_REPORT_PERIOD_MS 30000
 
 /* S3-04 Module Receiver (aperiodic) */
 #define MODULE_RECEIVER_PRIORITY    5
 #define MODULE_RECEIVER_STACK       4096
-#define MODULE_RECEIVER_CORE        0
+#define MODULE_RECEIVER_CORE        NETWORK_CORE
 
 /* S3-05 Status and Logging (periodic) */
 #define STATUS_LOGGING_PRIORITY     3
