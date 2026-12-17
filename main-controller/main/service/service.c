@@ -2,8 +2,11 @@
 
 #include <string.h>
 #include <stdlib.h>
+#include <inttypes.h>
+#include <stdio.h>
 
 #include "esp_log.h"
+#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "sdkconfig.h"
@@ -11,6 +14,7 @@
 #include "mqtt/mqtt.h"
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
+#include "state/user_auth.h"
 #include "time_sync/time_sync.h"
 #include "wifi/wifi.h"
 
@@ -186,6 +190,54 @@ void report_module_status(const module_status_t *status)
                  status->module_id, esp_err_to_name(err), http_status);
     }
     free(flavor_id);
+}
+
+esp_err_t report_dispense_success(const char *module_id, const char *flavor_id, const char *card_identifier)
+{
+    if (!module_id || !*module_id || !flavor_id || !*flavor_id ||
+        !user_auth_valid_card_identifier(card_identifier)) {
+        ESP_LOGE(TAG, "Invalid dispense details");
+        return ESP_ERR_INVALID_ARG;
+    }
+    char timestamp[21];
+    esp_err_t err = time_sync_utc(timestamp, sizeof(timestamp));
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot timestamp dispense: %s", esp_err_to_name(err));
+        return err;
+    }
+    char event_id[33];
+    snprintf(event_id, sizeof(event_id), "%08" PRIx32 "%08" PRIx32 "%08" PRIx32 "%08" PRIx32,
+             esp_random(), esp_random(), esp_random(), esp_random());
+    cJSON *event = cJSON_CreateObject();
+    if (!event) return ESP_ERR_NO_MEM;
+    bool valid = cJSON_AddStringToObject(event, "eventId", event_id) &&
+                 cJSON_AddStringToObject(event, "dispenserId", service_device_id()) &&
+                 cJSON_AddStringToObject(event, "moduleId", module_id) &&
+                 cJSON_AddStringToObject(event, "timestamp", timestamp) &&
+                 cJSON_AddStringToObject(event, "kind", "dispenseSucceeded") &&
+                 cJSON_AddStringToObject(event, "cardIdentifier", card_identifier) &&
+                 cJSON_AddStringToObject(event, "flavorId", flavor_id) &&
+                 cJSON_AddNumberToObject(event, "quantity", 1);
+    char *json = valid ? cJSON_PrintUnformatted(event) : NULL;
+    cJSON_Delete(event);
+    if (!json) return ESP_ERR_NO_MEM;
+
+    ESP_LOGI(TAG, "Reporting dispense event %s for module %s", event_id, module_id);
+    esp_err_t mqtt_err = mqtt_publish_operation_event(service_device_id(), json);
+    int status = 0;
+    esp_err_t http_err = begin_request();
+    if (http_err == ESP_OK) {
+        http_err = api_post_operation_event(&api_config, json, &status);
+        end_request();
+    }
+    cJSON_free(json);
+    if (mqtt_err != ESP_OK) {
+        ESP_LOGE(TAG, "Event %s MQTT queue failed: %s", event_id, esp_err_to_name(mqtt_err));
+    }
+    if (http_err != ESP_OK) {
+        ESP_LOGE(TAG, "Event %s REST failed: %s (HTTP %d)", event_id, esp_err_to_name(http_err), status);
+    }
+    return mqtt_err != ESP_OK ? mqtt_err : http_err;
 }
 
 esp_err_t authenticate_card(const char *card_identifier, int64_t *remaining_capsules, int *http_status)

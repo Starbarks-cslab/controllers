@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -122,7 +123,43 @@ static void login(const char *card_identifier)
 
 static void request_dispense(int16_t selected_index)
 {
-    ESP_LOGI(TAG, "Dispense requested for selection %d (not implemented)", (int)selected_index);
+    const user_auth_snapshot_t auth = user_auth_get();
+    const machine_snapshot_t *identity = machine_identity_acquire();
+    char *module_id = NULL;
+    char *flavor_id = NULL;
+    if (identity && selected_index >= 0 && (size_t)selected_index < identity->module_count) {
+        module_id = strdup(identity->modules[selected_index].module_id);
+        flavor_id = strdup(identity->modules[selected_index].flavor_id);
+    }
+    machine_identity_release();
+    if (!module_id || !flavor_id) {
+        free(module_id);
+        free(flavor_id);
+        fail_with_message("Cannot access selected module");
+        return;
+    }
+
+    machine_state_set_phase(MACHINE_PHASE_LOADING, "Checking budget");
+    int status = 0;
+    int64_t remaining_capsules;
+    esp_err_t err = authenticate_card(auth.card_identifier, &remaining_capsules, &status);
+    if (err != ESP_OK) {
+        fail("Budget check failed", err, status);
+    } else if (remaining_capsules <= 0) {
+        fail_with_message("No capsules remaining");
+    } else if (!machine_accepts_input()) {
+        fail_with_message("Machine unavailable");
+    } else {
+        machine_state_set_phase(MACHINE_PHASE_LOADING, "Reporting mock dispense");
+        ESP_LOGW(TAG, "Simulating dispense; no capsule was dispensed");
+        err = report_dispense_success(module_id, flavor_id, auth.card_identifier);
+        user_auth_clear();
+        machine_state_set_phase(MACHINE_PHASE_LOGIN, err == ESP_OK
+            ? "Mock event submitted; no capsule dispensed"
+            : "Mock event delivery uncertain; check logs");
+    }
+    free(module_id);
+    free(flavor_id);
 }
 
 static size_t module_count(void)

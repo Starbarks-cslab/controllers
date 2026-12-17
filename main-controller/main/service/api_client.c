@@ -340,6 +340,43 @@ esp_err_t api_post_module_status(const api_client_config_t *config, const module
     return err;
 }
 
+esp_err_t api_post_operation_event(const api_client_config_t *config, const char *json, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config) || !valid_device_key(config->device_key) ||
+        !config->device_id || !*config->device_id ||
+        strlen(config->device_id) > API_MAX_DEVICE_ID_LENGTH || !json || !*json) {
+        ESP_LOGE(TAG, "Invalid event or API configuration");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    char *id = encode_device_id(config->device_id);
+    if (!id) return ESP_ERR_NO_MEM;
+    const char *format = "/api/v1/realtime/devices/%s/events";
+    size_t size = strlen(format) + strlen(id) + 1;
+    char *path = malloc(size);
+    if (!path) {
+        free(id);
+        return ESP_ERR_NO_MEM;
+    }
+    snprintf(path, size, format, id);
+    free(id);
+
+    cJSON *response = NULL;
+    esp_err_t err = request_json(config, path, "X-Device-Key", config->device_key, json, &response, http_status);
+    free(path);
+    if (err == ESP_OK) {
+        const cJSON *result = cJSON_GetObjectItemCaseSensitive(response, "result");
+        if (!cJSON_IsString(result) || !result->valuestring ||
+            (strcmp(result->valuestring, "applied") != 0 && strcmp(result->valuestring, "duplicate") != 0)) {
+            ESP_LOGE(TAG, "Invalid event result");
+            err = ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    cJSON_Delete(response);
+    return err;
+}
+
 esp_err_t api_authenticate_card(const api_client_config_t *config, const char *card_identifier,
                                 int64_t *remaining_capsules, int *http_status)
 {
