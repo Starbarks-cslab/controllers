@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>ESP32-S3 live task timeline</title>
+<style>
+  body { margin: 28px; background: #101827; color: #e4ebf5; font: 15px system-ui, sans-serif; }
+  h1 { margin-bottom: 8px; }
+  #status { padding: 14px; background: #1e2b40; border-radius: 8px; margin: 16px 0; }
+  select, button { padding: 6px; background: #24354d; color: white; border: 1px solid #526783; border-radius: 4px; }
+  canvas { width: 100%; background: #152033; border: 1px solid #34455e; border-radius: 8px; }
+  table { border-collapse: collapse; margin-top: 20px; }
+  th, td { padding: 6px 20px 6px 0; text-align: left; }
+  p { color: #aebed3; }
+</style>
+<h1>ESP32-S3 live scheduling timeline</h1>
+<p>Actual SystemView events from Windows COM5. No simulated task data.</p>
+<label>Visible window <select id="window">
+  <option value="10">10 ms</option><option value="100">100 ms</option>
+  <option value="1000" selected>1 second</option><option value="5000">5 seconds</option>
+</select></label>
+<button id="pause">Freeze view</button>
+<div style="margin-top: 12px">
+  <label>Replay position <input id="position" type="range" min="0" max="0" step="1" value="0" style="width: 60%">
+  <output id="position-label">0.000 s</output></label>
+</div>
+<div id="status">Waiting for COM5 trace...</div>
+<canvas id="graph"></canvas>
+<p>Blue: core 0 &nbsp; Orange: core 1 &nbsp; Pink: interrupt.
+  CPU times exclude known interrupt intervals. Check dropped events before trusting timings.</p>
+<table><thead><tr><th>Task / ISR</th><th>Observed CPU time (ms)</th><th>Running segments</th></tr></thead><tbody id="tasks"></tbody></table>
+<script>
+const canvas = document.querySelector('#graph');
+const context = canvas.getContext('2d');
+let frozen = false;
+let latest;
+let selectedTime;
+document.querySelector('#pause').onclick = event => {
+  frozen = !frozen;
+  selectedTime = frozen ? latest?.now : undefined;
+  event.target.textContent = frozen ? 'Return to latest' : 'Freeze view';
+};
+document.querySelector('#position').oninput = event => {
+  frozen = true;
+  selectedTime = Number(event.target.value);
+  document.querySelector('#pause').textContent = 'Return to latest';
+};
+function draw(data) {
+  const width = Math.max(600, canvas.clientWidth);
+  const rows = data.tasks;
+  const height = Math.max(220, rows.length * 34 + 60);
+  const scale = devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  canvas.style.height = `${height}px`;
+  context.scale(scale, scale);
+  context.font = '12px system-ui';
+  const span = Number(document.querySelector('#window').value);
+  const left = 190;
+  const plotWidth = width - left - 15;
+  const start = Math.max(0, data.now - span);
+  const end = start + span;
+  for (let tick = 0; tick <= 10; tick++) {
+    const x = left + tick / 10 * plotWidth;
+    context.strokeStyle = '#304058';
+    context.beginPath(); context.moveTo(x, 25); context.lineTo(x, height - 15); context.stroke();
+    context.fillStyle = '#aebed3';
+    context.fillText(`${(start + tick / 10 * span).toFixed(1)} ms`, x - 20, 16);
+  }
+  rows.forEach((task, index) => {
+    const y = 40 + index * 34;
+    context.fillStyle = '#e4ebf5';
+    context.fillText(task.name.slice(0, 25), 10, y + 14);
+    for (const segment of data.segments) {
+      if (segment.key !== task.key || segment.end < start || segment.start > end) continue;
+      const x = left + (Math.max(start, segment.start) - start) / span * plotWidth;
+      const finish = left + (Math.min(end, segment.end) - start) / span * plotWidth;
+      context.fillStyle = task.key.startsWith('irq:') ? '#ed7ac0' : segment.core ? '#ffb45b' : '#59b9ff';
+      context.fillRect(x, y + segment.core * 10, Math.max(0.5, finish - x), 9);
+    }
+  });
+  const body = document.querySelector('#tasks');
+  body.replaceChildren();
+  for (const task of [...data.tasks].sort((a, b) => b.milliseconds - a.milliseconds)) {
+    const row = document.createElement('tr');
+    for (const value of [task.name, task.milliseconds.toFixed(3), task.switches]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    body.append(row);
+  }
+}
+async function update() {
+  try {
+    const query = new URLSearchParams({ window: document.querySelector('#window').value });
+    if (selectedTime !== undefined) query.set('end', selectedTime);
+    const response = await fetch(`/data?${query}`);
+    if (!response.ok) throw new Error(`Viewer HTTP ${response.status}`);
+    const data = await response.json();
+    const status = document.querySelector('#status');
+    status.textContent = data.error ? `Trace error: ${data.error}` :
+      `${selectedTime !== undefined ? 'REPLAY' : data.live ? 'LIVE' : data.bytes ? 'Saved capture' : 'Waiting for capture'} | ` +
+      `${data.events.toLocaleString()} events | ${data.bytes.toLocaleString()} bytes | ` +
+      `${data.overflowReports} overflow reports (counter ${data.dropped}) | ` +
+      `${(data.now / 1000).toFixed(3)} / ${(data.duration / 1000).toFixed(3)} s | clock ${data.frequency.toLocaleString()} Hz` +
+      (data.overflowReports ? ' | INCOMPLETE TRACE: do not trust precise CPU totals' : '');
+    status.style.color = data.error || data.overflowReports ? '#ff9d9d' : '#8de5c0';
+    document.querySelector('#position').max = data.duration;
+    document.querySelector('#position').value = data.now;
+    document.querySelector('#position-label').textContent = `${(data.now / 1000).toFixed(3)} s`;
+    latest = data;
+    draw(data);
+  } catch (error) {
+    document.querySelector('#status').textContent = `Connection error: ${error.message}`;
+  } finally {
+    setTimeout(update, 200);
+  }
+}
+update();
+</script>
+</html>

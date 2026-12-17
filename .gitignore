@@ -1,5 +1,8 @@
 # ESP-IDF build output and generated configuration
 build/
+build-analysis/
+build-analysis-serial/
+**/analysis/captures/
 build-comm-test/
 sdkconfig
 sdkconfig.old
