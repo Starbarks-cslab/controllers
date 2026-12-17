@@ -11,3 +11,4 @@ void report_machine_status(void);
 void report_module_status(const module_status_t *status);
 esp_err_t report_dispense_success(const char *module_id, const char *flavor_id, const char *card_identifier);
 esp_err_t authenticate_card(const char *card_identifier, int64_t *remaining_capsules, int *http_status);
+esp_err_t check_server_health(int *http_status);

@@ -18,6 +18,8 @@ typedef enum {
 
 #define MACHINE_STATE_REASON_SIZE 128
 #define MACHINE_STATE_MESSAGE_SIZE 128
+#define MACHINE_BLE_FAILURE_REASON "BLE scan unavailable"
+#define MACHINE_SERVER_ERROR_REASON "Budget service unavailable"
 
 typedef enum {
     MACHINE_PHASE_LOGIN,
@@ -55,6 +57,7 @@ machine_state_snapshot_t machine_state_get(void);
 esp_err_t machine_state_send_event(machine_event_t event);
 esp_err_t machine_state_report_failure(const char *reason);
 esp_err_t machine_state_report_recovery(const char *reason);
+bool machine_state_has_failure(const char *reason);
 const char *machine_state_name(machine_state_t state);
 
 void machine_state_set_phase(machine_phase_t phase, const char *message);

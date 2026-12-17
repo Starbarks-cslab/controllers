@@ -249,3 +249,13 @@ esp_err_t authenticate_card(const char *card_identifier, int64_t *remaining_caps
     end_request();
     return err;
 }
+
+esp_err_t check_server_health(int *http_status)
+{
+    if (http_status) *http_status = 0;
+    esp_err_t err = begin_request();
+    if (err != ESP_OK) return err;
+    err = api_check_health(&api_config, http_status);
+    end_request();
+    return err;
+}

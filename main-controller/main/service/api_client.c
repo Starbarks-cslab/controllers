@@ -251,6 +251,22 @@ esp_err_t api_get_flavors(const api_client_config_t *config,
     return err;
 }
 
+esp_err_t api_check_health(const api_client_config_t *config, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config)) return ESP_ERR_INVALID_ARG;
+
+    cJSON *response = NULL;
+    esp_err_t err = request_json(config, "/health", NULL, NULL, NULL, &response, http_status);
+    if (err == ESP_OK && (!cJSON_IsObject(response) ||
+                          !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(response, "ready")))) {
+        ESP_LOGE(TAG, "Server health response is not ready");
+        err = ESP_ERR_INVALID_RESPONSE;
+    }
+    cJSON_Delete(response);
+    return err;
+}
+
 esp_err_t api_post_main_status(const api_client_config_t *config, const api_main_status_t *status, int *http_status)
 {
     if (http_status) *http_status = 0;

@@ -19,6 +19,8 @@
 
 static const char *TAG = "S3-01 user_input";
 
+static size_t module_count(void);
+
 /* Ends the session; the message stays on the login screen until the next card. */
 static void fail_with_message(const char *message)
 {
@@ -37,6 +39,20 @@ static void fail(const char *description, esp_err_t err, int status)
         length = snprintf(message, sizeof(message), "%s: %s", description, esp_err_to_name(err));
     }
     fail_with_message(length < 0 || (size_t)length >= sizeof(message) ? description : message);
+}
+
+static void fail_budget(esp_err_t err, int status)
+{
+    if (status == 401 || status == 403) {
+        fail("Card authentication failed", err, status);
+        return;
+    }
+    fail("Budget service unavailable", err, status);
+    esp_err_t state_err = machine_state_report_failure(MACHINE_SERVER_ERROR_REASON);
+    if (state_err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot report budget service failure: %s", esp_err_to_name(state_err));
+        abort();
+    }
 }
 
 static bool machine_accepts_input(void)
@@ -85,7 +101,7 @@ static void login(const char *card_identifier)
     int64_t remaining_capsules;
     esp_err_t err = authenticate_card(card_identifier, &remaining_capsules, &status);
     if (err != ESP_OK) {
-        fail("Card authentication failed", err, status);
+        fail_budget(err, status);
         return;
     }
     if (remaining_capsules <= 0) {
@@ -144,19 +160,56 @@ static void request_dispense(int16_t selected_index)
     int64_t remaining_capsules;
     esp_err_t err = authenticate_card(auth.card_identifier, &remaining_capsules, &status);
     if (err != ESP_OK) {
-        fail("Budget check failed", err, status);
+        fail_budget(err, status);
     } else if (remaining_capsules <= 0) {
         fail_with_message("No capsules remaining");
     } else if (!machine_accepts_input()) {
         fail_with_message("Machine unavailable");
     } else {
-        machine_state_set_phase(MACHINE_PHASE_LOADING, "Reporting mock dispense");
-        ESP_LOGW(TAG, "Simulating dispense; no capsule was dispensed");
-        err = report_dispense_success(module_id, flavor_id, auth.card_identifier);
-        user_auth_clear();
-        machine_state_set_phase(MACHINE_PHASE_LOGIN, err == ESP_OK
-            ? "Mock event submitted; no capsule dispensed"
-            : "Mock event delivery uncertain; check logs");
+        status = 0;
+        err = machine_identity_refresh(&status);
+        if (err != ESP_OK) {
+            fail("Stock refresh failed", err, status);
+        } else if (!machine_accepts_input()) {
+            fail_with_message("Machine unavailable");
+        } else {
+            machine_stock_t stock = MACHINE_STOCK_UNCERTAIN;
+            bool found = false;
+            bool ready = false;
+            size_t index = 0;
+            identity = machine_identity_acquire();
+            if (identity) {
+                for (size_t i = 0; i < identity->module_count; ++i) {
+                    const machine_module_t *module = &identity->modules[i];
+                    if (strcmp(module->module_id, module_id) == 0 &&
+                        strcmp(module->flavor_id, flavor_id) == 0) {
+                        found = true;
+                        ready = module->ble_confirmed;
+                        stock = machine_module_stock(module);
+                        index = i;
+                        break;
+                    }
+                }
+            }
+            machine_identity_release();
+            if (!found || !ready || stock != MACHINE_STOCK_AVAILABLE || index > INT16_MAX) {
+                const char *message = !found ? "Selection is no longer available" :
+                    !ready ? "Selected module has not reported over BLE" :
+                    stock == MACHINE_STOCK_EMPTY ? "Selected flavor is out of stock" :
+                    "Selected flavor stock is uncertain";
+                machine_state_set_phase(MACHINE_PHASE_SELECTION, message);
+                if (found && index <= INT16_MAX) machine_state_move((int32_t)index, module_count());
+                ESP_LOGW(TAG, "%s", message);
+            } else {
+                machine_state_set_phase(MACHINE_PHASE_LOADING, "Reporting mock dispense");
+                ESP_LOGW(TAG, "Simulating dispense; no capsule was dispensed");
+                err = report_dispense_success(module_id, flavor_id, auth.card_identifier);
+                user_auth_clear();
+                machine_state_set_phase(MACHINE_PHASE_LOGIN, err == ESP_OK
+                    ? "Mock event submitted; no capsule dispensed"
+                    : "Mock event delivery uncertain; check logs");
+            }
+        }
     }
     free(module_id);
     free(flavor_id);
