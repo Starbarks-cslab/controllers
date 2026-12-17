@@ -143,25 +143,17 @@ void report_module_status(const module_status_t *status)
     const machine_snapshot_t *snapshot = machine_identity_acquire();
     if (snapshot == NULL) {
         machine_identity_release();
-        int http_status = 0;
-        esp_err_t err = machine_identity_refresh(&http_status);
-        if (err != ESP_OK) {
-            ESP_LOGW(TAG, "Cannot obtain module configuration: %s (HTTP %d)",
-                     esp_err_to_name(err), http_status);
-            return;
-        }
-        snapshot = machine_identity_acquire();
+        ESP_LOGW(TAG, "Module %s status not published before login", status->module_id);
+        return;
     }
     char *flavor_id = NULL;
     bool found = false;
-    if (snapshot != NULL) {
-        for (size_t i = 0; i < snapshot->module_count; ++i) {
-            const machine_module_t *module = &snapshot->modules[i];
-            if (strcmp(module->module_id, status->module_id) == 0) {
-                found = true;
-                flavor_id = strdup(module->flavor_id);
-                break;
-            }
+    for (size_t i = 0; i < snapshot->module_count; ++i) {
+        const machine_module_t *module = &snapshot->modules[i];
+        if (strcmp(module->module_id, status->module_id) == 0) {
+            found = true;
+            flavor_id = strdup(module->flavor_id);
+            break;
         }
     }
     machine_identity_release();

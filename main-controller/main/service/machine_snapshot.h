@@ -35,6 +35,7 @@ typedef struct {
     const char* state;
     const char* fault;
     const char* last_status;
+    bool ble_confirmed;
 
 } machine_module_t;
 

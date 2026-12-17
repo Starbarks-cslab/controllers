@@ -9,6 +9,7 @@
 
 #include "ble/ble.h"
 #include "service/service.h"
+#include "state/machine_identity.h"
 #include "tasks.h"
 #include "time_sync/time_sync.h"
 
@@ -33,6 +34,10 @@ void module_receiver_task(void *arg)
             ESP_LOGW(TAG, "Ignoring module %s belonging to dispenser %s",
                      status.module_id, status.dispenser_id);
             continue;
+        }
+        err = machine_identity_observe_module(status.module_id);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Cannot record BLE confirmation for module %s: %s", status.module_id, esp_err_to_name(err));
         }
         ESP_LOGI(TAG, "module=%s weight=%.3f g state=%s ir=%s fault=%s",
                  status.module_id, status.weight_grams, status.state,

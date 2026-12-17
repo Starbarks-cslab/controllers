@@ -4,80 +4,176 @@
  */    
 
 #include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "esp_log.h"
 
+#include "ble/module_status.h"
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
 #include "state/user_auth.h"
-#include "state/selection_state.h"
 #include "service/service.h"
 #include "tasks.h"
 
 static const char *TAG = "S3-01 user_input";
 
+/* Ends the session; the message stays on the login screen until the next card. */
+static void fail_with_message(const char *message)
+{
+    ESP_LOGW(TAG, "%s", message);
+    user_auth_clear();
+    machine_state_set_phase(MACHINE_PHASE_LOGIN, message);
+}
+
+static void fail(const char *description, esp_err_t err, int status)
+{
+    char message[MACHINE_STATE_MESSAGE_SIZE];
+    int length;
+    if (status != 0) {
+        length = snprintf(message, sizeof(message), "%s: %s (HTTP %d)", description, esp_err_to_name(err), status);
+    } else {
+        length = snprintf(message, sizeof(message), "%s: %s", description, esp_err_to_name(err));
+    }
+    fail_with_message(length < 0 || (size_t)length >= sizeof(message) ? description : message);
+}
+
+static bool machine_accepts_input(void)
+{
+    machine_state_t state = machine_state_get().state;
+    return state == MACHINE_IDLE || state == MACHINE_WORKING;
+}
+
+static bool modules_ready(char *message, size_t size, size_t *count)
+{
+    const machine_snapshot_t *identity = machine_identity_acquire();
+    bool ready = false;
+    if (!identity) {
+        snprintf(message, size, "Machine configuration unavailable");
+    } else if (identity->module_count == 0) {
+        snprintf(message, size, "No modules configured");
+    } else if (identity->module_count > (size_t)INT16_MAX + 1) {
+        snprintf(message, size, "Too many modules configured");
+    } else {
+        ready = true;
+        *count = identity->module_count;
+        for (size_t i = 0; i < identity->module_count; ++i) {
+            const machine_module_t *module = &identity->modules[i];
+            if (!module->ble_confirmed) {
+                if (strlen(module->module_id) > MODULE_ID_MAX_LENGTH) {
+                    snprintf(message, size, "Invalid module ID in machine configuration");
+                    ESP_LOGE(TAG, "Module ID exceeds BLE limit: %s", module->module_id);
+                } else {
+                    snprintf(message, size, "Module %s has not reported over BLE", module->module_id);
+                }
+                ready = false;
+                break;
+            }
+        }
+    }
+    machine_identity_release();
+    return ready;
+}
+
+static void login(const char *card_identifier)
+{
+    user_auth_clear();
+    machine_state_set_phase(MACHINE_PHASE_LOADING, "Checking card");
+
+    int status = 0;
+    int64_t remaining_capsules;
+    esp_err_t err = authenticate_card(card_identifier, &remaining_capsules, &status);
+    if (err != ESP_OK) {
+        fail("Card authentication failed", err, status);
+        return;
+    }
+    if (remaining_capsules <= 0) {
+        fail_with_message("No capsules remaining");
+        return;
+    }
+
+    machine_state_set_phase(MACHINE_PHASE_LOADING, "Loading modules");
+    status = 0;
+    err = machine_identity_refresh(&status);
+    if (err != ESP_OK) {
+        fail("Identity refresh failed", err, status);
+        return;
+    }
+    if (!machine_accepts_input()) {
+        ESP_LOGW(TAG, "Discarding authentication while machine is %s", machine_state_name(machine_state_get().state));
+        machine_state_set_phase(MACHINE_PHASE_LOGIN, NULL);
+        return;
+    }
+
+    char message[MACHINE_STATE_MESSAGE_SIZE];
+    size_t count;
+    if (!modules_ready(message, sizeof(message), &count)) {
+        fail_with_message(message);
+        return;
+    }
+    err = user_auth_set_session(card_identifier, remaining_capsules);
+    if (err != ESP_OK) {
+        fail("Could not establish user session", err, 0);
+        return;
+    }
+    machine_state_set_phase(MACHINE_PHASE_SELECTION, NULL);
+    ESP_LOGI(TAG, "User session established");
+}
+
+static void request_dispense(int16_t selected_index)
+{
+    ESP_LOGI(TAG, "Dispense requested for selection %d (not implemented)", (int)selected_index);
+}
+
+static size_t module_count(void)
+{
+    const machine_snapshot_t *identity = machine_identity_acquire();
+    size_t count = identity ? identity->module_count : 0;
+    machine_identity_release();
+    return count;
+}
+
 void user_input_task(void *arg)
 {
     input_event_t event;
 
-    int status = 0;
-    esp_err_t err = machine_identity_refresh(&status);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Startup identity refresh failed: %s (HTTP %d)", esp_err_to_name(err), status);
-    }
-
     ESP_LOGI(TAG, "started, waiting for input");
     for (;;) {
-        
         xQueueReceive(user_input_queue, &event, portMAX_DELAY);
-        machine_state_t state = machine_state_get().state;
-        if (state != MACHINE_IDLE && state != MACHINE_WORKING) {
-            ESP_LOGW(TAG, "Ignoring input while machine is %s", machine_state_name(state));
+        if (!machine_accepts_input()) {
+            ESP_LOGW(TAG, "Ignoring input while machine is %s", machine_state_name(machine_state_get().state));
             continue;
         }
-        
-        // Login
+
         if (event.kind == INPUT_CARD) {
+            login(event.card_identifier);
+            continue;
+        }
 
-            user_auth_clear();
-            selection_state_clear();
-
-            status = 0;
-            int64_t remaining_capsules;
-            err = authenticate_card(event.card_identifier, &remaining_capsules, &status);
-            if (err != ESP_OK) {
-                ESP_LOGW(TAG, "Card authentication failed: %s (HTTP %d)", esp_err_to_name(err), status);
-                continue;
+        const machine_state_snapshot_t machine = machine_state_get();
+        if (machine.phase == MACHINE_PHASE_SELECTION) {
+            if (event.kind == INPUT_CANCEL) {
+                user_auth_clear();
+                machine_state_set_phase(MACHINE_PHASE_LOGIN, NULL);
+            } else if (event.kind == INPUT_ENCODER) {
+                machine_state_move(event.value, module_count());
+            } else if (event.kind == INPUT_OK) {
+                
+                char message[MACHINE_STATE_MESSAGE_SIZE];
+                size_t count;
+                if (user_auth_get().remaining_capsules <= 0) {
+                    fail_with_message("No capsules remaining");
+                } else if (!modules_ready(message, sizeof(message), &count)) {
+                    fail_with_message(message);
+                } else if ((size_t)machine.selected_index >= count) {
+                    fail_with_message("Selection is no longer available");
+                } else {
+                    request_dispense(machine.selected_index);
+                }
             }
-
-            state = machine_state_get().state;
-            if (state != MACHINE_IDLE && state != MACHINE_WORKING) {
-                ESP_LOGW(TAG, "Discarding authentication while machine is %s", machine_state_name(state));
-                continue;
-            }
-
-            status = 0;
-            err = machine_identity_refresh(&status);
-            if (err != ESP_OK) {
-                ESP_LOGE(TAG, "Identity refresh failed: %s (HTTP %d)", esp_err_to_name(err), status);
-                continue;
-            }
-
-            state = machine_state_get().state;
-            if (state != MACHINE_IDLE && state != MACHINE_WORKING) {
-                ESP_LOGW(TAG, "Discarding authentication while machine is %s", machine_state_name(state));
-                continue;
-            }
-
-            err = user_auth_set_session(event.card_identifier, remaining_capsules);
-            if (err != ESP_OK) {
-                ESP_LOGE(TAG, "Could not establish user session: %s", esp_err_to_name(err));
-            } else {
-                ESP_LOGI(TAG, "User session established");
-            }
-
         } else {
-            ESP_LOGI(TAG, "input kind=%d value=%" PRId32, (int)event.kind, event.value);
+            ESP_LOGI(TAG, "Ignoring input kind=%d value=%" PRId32 " in %s", (int)event.kind, event.value,
+                     machine_phase_name(machine.phase));
         }
     }
 }
