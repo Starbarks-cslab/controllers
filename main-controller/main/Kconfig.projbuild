@@ -40,15 +40,6 @@ config MACHINE_REVERSE_TEST_TUNNEL
 
 endmenu
 
-menu "Main controller development"
-
-config MACHINE_MOCK_INPUT
-    bool "Enable serial mock user input"
-    depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG
-    default n
-
-endmenu
-
 menu "Machine display"
 
 config MACHINE_DISPLAY_PANEL
@@ -97,34 +88,12 @@ config MACHINE_LCD_CLOCK_MHZ
 
 endif
 
-config MACHINE_DISPLAY_MIRROR
-    bool "Stream LVGL pixels to the development bench"
-    depends on IDF_TARGET_ESP32S3
-    help
-        Works with or without the physical panel. Use native USB or
-        unencrypted TCP on a trusted development network.
-
-config MACHINE_MIRROR_USB
-    bool "Use native USB Serial/JTAG for the display instead of TCP"
-    depends on MACHINE_DISPLAY_MIRROR && ESP_CONSOLE_UART && ESP_CONSOLE_SECONDARY_NONE
-    help
-        Use UART for logs and input, and disable the secondary console.
-        The bench opens the separate native USB port for binary LCD data.
-
-config MACHINE_MIRROR_IPV4
-    string "Bench private IPv4 address"
-    depends on MACHINE_DISPLAY_MIRROR && !MACHINE_MIRROR_USB
-    default "192.168.1.2"
-
-config MACHINE_MIRROR_PORT
-    int "Bench TCP port"
-    depends on MACHINE_DISPLAY_MIRROR && !MACHINE_MIRROR_USB
-    range 1 65535
-    default 47832
+config MACHINE_DISPLAY_EXTERNAL
+    bool
 
 config MACHINE_DISPLAY
     bool
-    default y if MACHINE_DISPLAY_PANEL || MACHINE_DISPLAY_MIRROR
+    default y if MACHINE_DISPLAY_PANEL || MACHINE_DISPLAY_EXTERNAL
     select LV_FONT_MONTSERRAT_24
 
 endmenu

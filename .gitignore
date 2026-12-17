@@ -1,6 +1,7 @@
 # ESP-IDF build output and generated configuration
 build/
 build-comm-test/
+module-controller/build-*/
 sdkconfig
 sdkconfig.old
 managed_components/
@@ -15,4 +16,4 @@ comm-test.sdkconfig
 sdkconfig.local
 
 # Local communication settings of the module controller (Wi-Fi and broker passwords)
-module-controller/main/communication/config_comm.h
+module-controller/module/communication/config_comm.h

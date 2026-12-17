@@ -22,15 +22,9 @@ static portMUX_TYPE status_lock = portMUX_INITIALIZER_UNLOCKED;
 static bool ready;
 static ble_module_callback_t module_callback;
 
-static const ble_uuid128_t service_uuid = BLE_UUID128_INIT(
-    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
-    0x77, 0x4e, 0xc5, 0x2d, 0x00, 0x00, 0xe1, 0xa5);
-static const ble_uuid128_t command_uuid = BLE_UUID128_INIT(
-    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
-    0x77, 0x4e, 0xc5, 0x2d, 0x01, 0x00, 0xe1, 0xa5);
-static const ble_uuid128_t status_uuid = BLE_UUID128_INIT(
-    0x01, 0x50, 0x91, 0x9d, 0x6b, 0x6b, 0x08, 0x8f,
-    0x77, 0x4e, 0xc5, 0x2d, 0x02, 0x00, 0xe1, 0xa5);
+static const ble_uuid128_t service_uuid = MODULE_CONTROL_SERVICE_UUID;
+static const ble_uuid128_t command_uuid = MODULE_CONTROL_COMMAND_UUID;
+static const ble_uuid128_t status_uuid = MODULE_CONTROL_STATUS_UUID;
 
 typedef struct {
     bool used;
@@ -182,7 +176,7 @@ static void send_command(struct ble_npl_event *event)
     /* Both identifiers passed module_status_parse's bounded ID alphabet. */
     char json[192];
     int length = snprintf(json, sizeof(json),
-        "{\"command\":\"dispense\",\"dispenserId\":\"%s\",\"moduleId\":\"%s\",\"requestId\":%" PRIu32 "}",
+        MODULE_CONTROL_DISPENSE_PREFIX("%s", "%s") "%" PRIu32 "}",
         target.dispenser_id, target.module_id, id);
     if (length <= 0 || (size_t)length >= sizeof(json) ||
         ble_gattc_write_flat(peer->connection, peer->command_handle, json, length,
@@ -384,7 +378,7 @@ static int on_mtu(uint16_t conn_handle, const struct ble_gatt_error *error,
                   uint16_t mtu, void *arg)
 {
     module_peer_t *peer = arg;
-    if (error->status != 0 || mtu < 256) {
+    if (error->status != 0 || mtu < MODULE_CONTROL_MTU) {
         fail_peer(peer, "Module status MTU negotiation",
                   error->status != 0 ? error->status : BLE_HS_EMSGSIZE);
         return 0;
@@ -536,7 +530,7 @@ esp_err_t ble_init(ble_module_callback_t callback)
         ESP_LOGE(TAG, "Cannot initialize NimBLE: %s", esp_err_to_name(err));
         return err;
     }
-    int rc = ble_att_set_preferred_mtu(256);
+    int rc = ble_att_set_preferred_mtu(MODULE_CONTROL_MTU);
     if (rc != 0) {
         ESP_LOGE(TAG, "Cannot configure BLE MTU: %d", rc);
         return ESP_FAIL;

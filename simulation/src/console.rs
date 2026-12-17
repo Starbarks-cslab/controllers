@@ -74,6 +74,14 @@ impl State {
 }
 
 impl Link {
+    pub fn verified(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap()
+            .hello
+            .is_some_and(|t| t.elapsed() <= Duration::from_secs(2))
+    }
+
     pub fn receive(&self) -> Option<String> {
         self.0.try_lock().ok()?.incoming.pop_front()
     }
@@ -247,9 +255,6 @@ impl Board {
         } else {
             cmd.arg("build");
         }
-        if self.module.is_some() {
-            cmd.arg("MODULE_HIL=1");
-        }
         let mut child = cmd.spawn()?;
         thread::scope(|scope| {
             let out = child.stdout.take().unwrap();
@@ -399,13 +404,6 @@ impl Console {
 
     pub fn link(&self) -> Link {
         self.board.link.clone()
-    }
-
-    pub fn input(&mut self, text: &str) {
-        let text = text.trim_end_matches(['\r', '\n']);
-        if !text.contains(['\r', '\n']) {
-            self.write(format!("{text}\n").into_bytes());
-        }
     }
 
     fn write(&self, bytes: Vec<u8>) {
@@ -664,7 +662,7 @@ mod tests {
 
     #[test]
     fn pico_port_requires_the_configured_bridge_not_a_direct_c3() {
-        let module: crate::Module = toml::from_str("id='A'\nport='COM10'\npico2=true").unwrap();
+        let module: crate::Module = toml::from_str("id='A'\nport='COM10'").unwrap();
         let mut state = State::default();
         state.frame("HELLO A", &module.peer());
         state.frame("SERVO 1 1", &module.peer());
@@ -672,9 +670,26 @@ mod tests {
         state.frame("HELLO PICO2:A", &module.peer());
         state.frame("SERVO 1 1", &module.peer());
         assert_eq!(state.incoming.back().unwrap(), "SERVO 1 1");
-        let direct: crate::Module = toml::from_str("id='A'\nport='COM10'").unwrap();
-        state.frame("HELLO PICO2:A", &direct.peer());
-        assert!(state.hello.is_none());
+    }
+
+    #[test]
+    fn controls_require_a_verified_pico_and_are_dropped_on_disconnect() {
+        let link = Link::default();
+        link.send("INPUT OK".into());
+        assert!(link.0.lock().unwrap().outgoing.is_empty());
+        link.0.lock().unwrap().frame("HELLO PICO2:A", "PICO2:A");
+        assert!(link.verified());
+        link.send("INPUT NEXT".into());
+        let mut state = link.0.lock().unwrap();
+        let bytes = state.outgoing.front().unwrap();
+        assert_eq!(
+            decode(bytes.strip_suffix(b"\n").unwrap()),
+            Some("INPUT NEXT")
+        );
+        state.disconnect("Lost".into());
+        assert!(state.outgoing.is_empty());
+        drop(state);
+        assert!(!link.verified());
     }
 
     #[test]

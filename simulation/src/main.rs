@@ -33,17 +33,11 @@ struct ModuleLog {
 struct Module {
     id: String,
     port: String,
-    #[serde(default)]
-    pico2: bool,
 }
 
 impl Module {
     fn peer(&self) -> String {
-        if self.pico2 {
-            format!("PICO2:{}", self.id)
-        } else {
-            self.id.clone()
-        }
+        format!("PICO2:{}", self.id)
     }
 }
 
@@ -88,34 +82,19 @@ struct Bench {
     scene: Option<TextureHandle>,
     screen: Option<TextureHandle>,
     error: String,
-    card: String,
 }
 
 impl Bench {
     fn new(config: Config) -> Self {
-        let main = console::Console::new(
-            config.s3.clone(),
-            config.baud,
-            None,
-            Some("../main-controller".into()),
-        );
+        let main = console::Console::new(config.s3.clone(), config.baud, None, Some("s3".into()));
         let mut pico = Terminals::default();
         let mut modules = Terminals::default();
         let mut states = Vec::new();
         for module in &config.modules {
-            let port = console::Console::new(
-                module.port.clone(),
-                config.baud,
-                Some(module.peer()),
-                (!module.pico2).then(|| "../module-controller".into()),
-            );
+            let port =
+                console::Console::new(module.port.clone(), config.baud, Some(module.peer()), None);
             states.push(worker::start(port.link()));
-            let group = if module.pico2 {
-                &mut pico
-            } else {
-                &mut modules
-            };
-            group.tabs.push((module.id.clone(), port));
+            pico.tabs.push((module.id.clone(), port));
         }
         for log in &config.module_logs {
             modules.tabs.push((
@@ -143,7 +122,6 @@ impl Bench {
             scene: None,
             screen: None,
             error: String::new(),
-            card: String::new(),
         }
     }
 
@@ -415,33 +393,23 @@ impl eframe::App for Bench {
                         right.image((t.id(), vec2(width, width * 2. / 3.)));
                     }
                     right.small(status);
-                    right.horizontal_wrapped(|ui| {
-                        for (button, command) in [
-                            ("Encoder -", "encoder -1"),
-                            ("Encoder +", "encoder 1"),
-                            ("OK", "ok"),
-                            ("Cancel", "cancel"),
-                        ] {
-                            if ui.button(button).clicked() {
-                                self.main.input(command)
+                    // Only the first Pico is wired to the S3, regardless of the selected plant.
+                    let (id, bridge) = &self.pico.tabs[0];
+                    let link = bridge.link();
+                    right.small(format!("S3 inputs via {id}"));
+                    right.add_enabled_ui(link.verified(), |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for (button, command) in [
+                                ("Encoder -", "INPUT PREV"),
+                                ("Encoder +", "INPUT NEXT"),
+                                ("OK", "INPUT OK"),
+                                ("Cancel", "INPUT CANCEL"),
+                            ] {
+                                if ui.button(button).clicked() {
+                                    link.send(command.into());
+                                }
                             }
-                        }
-                    });
-                    right.horizontal(|ui| {
-                        ui.label("RFID");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.card)
-                                .desired_width((ui.available_width() - 80.).max(60.)),
-                        );
-                        if ui
-                            .add_enabled(
-                                !self.card.is_empty() && !self.card.contains(['\r', '\n']),
-                                egui::Button::new("Present"),
-                            )
-                            .clicked()
-                        {
-                            self.main.input(&format!("card {}", self.card));
-                        }
+                        });
                     });
                     right.push_id(index, |ui| controls(ui, &self.states[index]));
                 });

@@ -7,8 +7,9 @@ Flashing replaces the application on the board, not the module-controller source
 
 ## Setup
 
-Use the C3 schematic: HX711 DT on GPIO6 and SCK on GPIO5, modified IR beam
-on GPIO3, MG90S signal on GPIO10. Check servo power, common ground and
+Use the [module pinout](../../module-controller/module/peripherals/pins.h):
+HX711 DT on GPIO10 and SCK on GPIO9, modified IR beam on GPIO7, MG90S signal
+on GPIO8. Keep GPIO8 and GPIO9 high during reset. Check servo power, common ground and
 3.3 V GPIO levels. Keep the mechanism clear and start with no capsules.
 The sketch builds the existing module-controller drivers directly.
 
@@ -54,7 +55,7 @@ during tare. Compare raw counts before and after adding a known mass.
    module. If reversed, stop and check the sensor arrangement.
 2. With the scale empty, send `TARE`. Wait for near-zero weight, then add a
    known mass and check the periodic readings. Tare sets zero, not scale factor;
-   the shared [load cell driver](../../module-controller/main/peripherals/load-cell/load_cell.h)
+   the shared [load cell driver](../../module-controller/module/peripherals/load-cell/load_cell.h)
    supplies counts per gram. Re-tare after reboot or HX711 recovery.
 3. With the beam clear and travel checked, send `ANGLE 0`, then `ANGLE 45`.
    Integer targets from 0 to 90 degrees are accepted. The servo holds its

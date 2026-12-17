@@ -5,6 +5,7 @@
 #include "hardware/pio.h"
 #include "bridge.pio.h"
 #include "bridge.h"
+#include "controls.h"
 #include "hil_protocol.h"
 
 enum { DT = 2, SCK = 3, PWM_IN = 4, IR = 5, HX = 0, PWM = 1 };
@@ -21,6 +22,9 @@ static void send_frame(const char *payload)
 
 static void init_pins(void)
 {
+    gpio_init_mask(CONTROL_MASK);
+    gpio_put_masked(CONTROL_MASK, 0);
+    for (unsigned pin = ENC_A; pin <= CANCEL_PIN; ++pin) gpio_disable_pulls(pin);
     gpio_init(IR);
     gpio_put(IR, false);
     gpio_set_dir(IR, GPIO_OUT);
@@ -53,7 +57,7 @@ static void reset_hx(uint offset)
     pio_sm_set_enabled(pio0, HX, true);
 }
 
-static void receive(sensor_snapshot_t *latest)
+static void receive(sensor_snapshot_t *latest, control_t *control)
 {
     static char line[HIL_LINE_SIZE];
     static size_t length;
@@ -63,7 +67,12 @@ static void receive(sensor_snapshot_t *latest)
         if (length < sizeof(line)) line[length++] = (char)ch;
         if (ch != '\n') continue;
         sensor_frame_t frame;
-        if (hil_decode(line, length, &frame)) {
+        if (length >= 10 && !memcmp(line, "@H1 INPUT ", 10)) {
+            const char *payload = hil_payload(line, length);
+            uint64_t now = time_us_64();
+            if (!payload || !sensor_fresh(*latest, now) || !control_start(control, payload, now))
+                puts("Input rejected: invalid, busy or stale");
+        } else if (hil_decode(line, length, &frame)) {
             sensor_snapshot_t previous = *latest;
             sensor_accept(latest, frame, time_us_64());
             if (latest->valid && previous.epoch == latest->epoch) {
@@ -102,6 +111,7 @@ int main(void)
     uint offset = pio_add_program(pio0, &hx711_program);
     reset_hx(offset);
     sensor_snapshot_t latest = {0};
+    control_t control = {0};
     uint64_t hello_at = 0, sample_at = 0;
     unsigned reads = 0;
     uint32_t move = 0;
@@ -113,13 +123,15 @@ int main(void)
                 send_frame(HELLO);
                 hello_at = time_us_64() + 500000;
             }
-            receive(&latest);
+            receive(&latest, &control);
         } else {
             hello_at = 0;
             latest = (sensor_snapshot_t){0};
         }
         uint64_t now = time_us_64();
         bool fresh = sensor_fresh(latest, now);
+        if (!fresh) control = (control_t){0};
+        gpio_set_dir_masked(CONTROL_MASK, control_low_mask(&control, now));
         if (!fresh && live) {
             gpio_put(IR, false);
             reset_hx(offset);

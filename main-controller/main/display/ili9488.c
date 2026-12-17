@@ -1,4 +1,5 @@
 #include "display_internal.h"
+#include "input_pins.h"
 
 #include "driver/gpio.h"
 #include "esp_attr.h"
@@ -20,7 +21,7 @@ static esp_err_t validate_pins(void)
         CONFIG_MACHINE_LCD_SCLK, CONFIG_MACHINE_LCD_MOSI, CONFIG_MACHINE_LCD_CS,
         CONFIG_MACHINE_LCD_DC, CONFIG_MACHINE_LCD_RST, CONFIG_MACHINE_LCD_BL,
     };
-    uint64_t used = 1ULL << GPIO_NUM_4; // Reserved for maintenance.
+    uint64_t used = INPUT_GPIO_MASK | (1ULL << GPIO_NUM_4); // Inputs and maintenance.
     for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); ++i) {
         int pin = pins[i];
         // Exclude S3 straps, USB, flash/octal PSRAM, default UART and duplicates.

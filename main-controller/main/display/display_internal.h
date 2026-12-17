@@ -13,6 +13,6 @@
 esp_err_t ili9488_init(void);
 esp_err_t ili9488_draw(const lv_area_t *area, const uint16_t *pixels);
 
-esp_err_t mirror_start(void);
-void mirror_copy(const lv_area_t *area, const uint16_t *pixels);
-void mirror_refresh(lv_display_t *display);
+esp_err_t external_display_init(void);
+void external_display_draw(const lv_area_t *area, const uint16_t *pixels);
+void external_display_refresh(lv_display_t *display);

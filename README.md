@@ -5,9 +5,11 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | Folder | Role | Chip |
 |---|---|---|
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
-| `module-controller/` | One per capsule flavor: dispense, verify and publish status using physical or simulated peripherals | ESP32-C3 (4 MB flash) |
+| `module-controller/` | One per capsule flavor: dispense, verify and publish status using the HX711, IR sensor and servo | ESP32-C3 (4 MB flash) |
 
-The [Windows HIL bench](simulation/README.md) runs the rail mechanics in native MuJoCo, connects to both boards and displays S3 LVGL pixels. See the [C3 guide](module-controller/README.md) for the separate USB HIL configuration.
+The [Windows HIL bench](simulation/README.md) runs the rail mechanics in MuJoCo.
+The Pico 2 emulates peripherals at the GPIO pins. Only the separate
+[display build](simulation/s3) adds the USB/TCP LCD mirror.
 
 Using UTC synchronization from `pool.ntp.org`
 
@@ -35,11 +37,23 @@ In the main controller's `idf.py menuconfig`, enable Allow HTTP for local develo
 
 With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi, run `make relay ESP_IP=<ESP-IP>`.
 
-## Serial mock input
+## Main controller input
 
-For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
-Run `python3 tools/mockgui/mockgui.py` to interact with the machine without hardware
+Connect the rotary encoder A/B to ESP32-S3 GPIO13/14 and OK/Cancel to
+GPIO15/16 respectively. The inputs use internal pull-ups; switches close to
+ground. One full quadrature cycle produces one step. Buttons debounce for
+20 ms. See [input_pins.h](main-controller/main/drivers/include/input_pins.h).
+
+Card sign-in is unavailable until the physical NFC reader driver is integrated.
+The serial console no longer accepts card or control commands.
 
 ## Tests
 
 Hardware and server reachability tests in `tests/`
+
+Run the encoder and button tests from `main-controller` with a host C compiler:
+
+```powershell
+gcc -std=c11 -Wall -Wextra -Werror -I main\drivers tests\input_state_test.c -o build\input_state_test.exe
+.\build\input_state_test.exe
+```

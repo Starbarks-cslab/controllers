@@ -6,11 +6,13 @@
 
 #include "esp_err.h"
 
+#include "ble/module_control.h"
+
 #define MODULE_STATUS_JSON_SIZE 512
 
 typedef struct {
-    char dispenser_id[33];
-    char module_id[33];
+    char dispenser_id[MODULE_CONTROL_ID_MAX_LEN + 1];
+    char module_id[MODULE_CONTROL_ID_MAX_LEN + 1];
     char timestamp[21]; /* Empty when the BLE payload has timestamp: null. */
     char state[32];
     char fault[128];

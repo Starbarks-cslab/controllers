@@ -58,8 +58,8 @@ static uint32_t ticks_ms(void)
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *data)
 {
     const uint16_t *pixels = (const uint16_t *)data;
-#if CONFIG_MACHINE_DISPLAY_MIRROR
-    mirror_copy(area, pixels);
+#if CONFIG_MACHINE_DISPLAY_EXTERNAL
+    external_display_draw(area, pixels);
 #endif
 #if CONFIG_MACHINE_DISPLAY_PANEL
     ESP_ERROR_CHECK_WITHOUT_ABORT(ili9488_draw(area, pixels));
@@ -274,8 +274,8 @@ static void display_task(void *arg)
             previous = now;
         }
         lv_timer_handler();
-#if CONFIG_MACHINE_DISPLAY_MIRROR
-        mirror_refresh(arg);
+#if CONFIG_MACHINE_DISPLAY_EXTERNAL
+        external_display_refresh(arg);
 #endif
         vTaskDelay(pdMS_TO_TICKS(10) + (pdMS_TO_TICKS(10) == 0));
     }
@@ -295,8 +295,8 @@ esp_err_t machine_display_init(void)
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, draw_buffer, NULL, sizeof(draw_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
-#if CONFIG_MACHINE_DISPLAY_MIRROR
-    ESP_RETURN_ON_ERROR(mirror_start(), TAG, "Viewer setup");
+#if CONFIG_MACHINE_DISPLAY_EXTERNAL
+    ESP_RETURN_ON_ERROR(external_display_init(), TAG, "External display setup");
 #endif
     if (xTaskCreate(display_task, "lcd_ui", 8192, display, 2, NULL) != pdPASS) return ESP_ERR_NO_MEM;
     ESP_LOGI(TAG, "Free internal heap after display: %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));

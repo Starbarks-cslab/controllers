@@ -2,7 +2,7 @@
 
 ## Hardware-in-the-loop (Windows x64)
 
-The desktop app needs the bundled `assets/` and a matching `mujoco.dll`, not Python or the CAD repository. It does **not** emulate either CPU. Use a physical S3 and a C3 with their own USB connections, real BLE and Wi-Fi. The Rust bench runs the virtual rocker and capsules, provides tared mass and IR feedback, and displays the actual LVGL updates.
+The desktop app needs the bundled `assets/` and a matching `mujoco.dll`, not Python or the CAD repository. It does **not** emulate either CPU. Use physical S3 and C3 boards with real BLE and Wi-Fi. Each Pico 2 translates USB frames to peripheral signals. The Rust bench runs the virtual rocker and capsules and displays the actual LVGL updates.
 
 The compact Starbarks logo is embedded as the window and Windows executable icon. The PNG and multi-resolution ICO in `assets/` are derived from `docs/04_report/assets/starbarks-icon-compact.png`; neither requires the docs checkout at runtime.
 
@@ -19,10 +19,10 @@ cargo test --locked
 cargo run --locked
 ```
 
-Copy the example only once. Set `s3`, module COM ports and exact module IDs. Repeat `[[modules]]` for additional boards with distinct IDs and ports. Choose one display transport:
+Copy the example only once. Set `s3` to the S3 console port. Each `[[modules]]` entry must use a **Pico 2** COM port and the corresponding module ID. The first Pico also supplies the S3 controls. Direct C3 serial connections are for logs only. Choose one display transport:
 
-- **USB:** replace `listen` with `lcd_port = "COM10"` above `[[modules]]`. On the HIL S3 one cable exposes COM9 (UART logs and controls) and COM10 (native USB Serial/JTAG display). Use a separate module port, e.g. COM15 for the Pico 2. The bench automatically requests a complete screen on open and reconnect. The S3 and PC need not share a LAN.
-- **TCP:** change `listen` from loopback to the PC's **specific LAN IPv4 address** and port (default 47832). Permit TCP from the S3 only on a trusted development network; the pixel stream has no authentication or encryption. Do not expose it publicly.
+- **USB (default):** set `lcd_port = "COM10"` above `[[modules]]`. Use distinct ports for UART logs (e.g. COM9), the native USB Serial/JTAG display (COM10) and the Pico 2 (COM15). The bench automatically requests a complete screen on open and reconnect.
+- **TCP:** replace `lcd_port` with `listen = "<PC LAN IPv4>:47832"`. Permit TCP from the S3 only on a trusted development network; the pixel stream has no authentication or encryption. Do not expose it publicly.
 
 For a standalone runtime, build with `cargo build --release --locked`, place the executable beside `bench.toml`, `assets/` and the matching DLL and launch with that folder as the working directory. Include applicable library notices when distributing. Firmware actions additionally require the sibling controller projects, Make and ESP-IDF; those tools use Python.
 
@@ -39,37 +39,38 @@ An existing `MUJOCO_DIR` environment variable takes precedence. Cargo stages the
 
 ### Configure the boards
 
-1. On S3 enable `MACHINE_MOCK_INPUT` and `MACHINE_DISPLAY_MIRROR` in menuconfig. For USB select UART as primary console, **None** as secondary, then enable `MACHINE_MIRROR_USB`. For TCP instead set `MACHINE_MIRROR_IPV4` to the PC address and match the port. Leave `MACHINE_DISPLAY_PANEL` off for a virtual display. For physical-only use panel without mirror; enable both for simultaneous output. Verify the actual controller before wiring: the provisional landscape **ILI9488** is 480 x 320, not the 240 x 320 ILI9341. Touch is not implemented.
-2. Configure real Wi-Fi, authentication/service endpoints, dispenser and module identities. Use the [C3 HIL build](../module-controller/README.md), not the normal physical build. The C3 needs native USB Serial/JTAG. The S3 uses its configured console. Do not run a separate monitor on the same port.
-3. Build and explicitly confirm Flash for each intended target in its terminal. C3 actions select `MODULE_HIL=1`; S3 actions use its normal configured build. All C3s share the same firmware project: set the correct identity **before** building/flashing each one. Do not run concurrent builds against the same project.
-4. Connect the S3 terminal on the right and the simulated module's transport below (Pico 2 or direct C3). Confirm the HIL identity, loaded mass (36 g) and S3 mirror. Use RFID with an existing valid identifier, encoder, OK and Cancel. Only the S3 console accepts keyboard input. Hide terminal groups in the header or resize the lower strip. Switching terminal tabs keeps connections open.
-5. Verify that a single selection gives one BLE command, two servo legs, one IR entry, a 6 g mass decrease and a correlated result. A write acknowledgement alone is not a dispense. After six releases the rails are empty. To reload, disconnect while idle and restart the bench. There is deliberately no live pause or reset of physical board clocks.
+1. For mirrored output, build the separate [S3 project](s3) from `simulation\s3`. It uses the main controller sources plus the LCD output component. Run `idf.py menuconfig` there to set Wi-Fi, service and board settings; its local `sdkconfig` is independent of `main-controller`. USB uses UART as primary console and no secondary console. For TCP, disable `MACHINE_MIRROR_USB` under **Bench LCD mirror**, set `MACHINE_MIRROR_IPV4` to the PC address and match the port. Enable `MACHINE_DISPLAY_PANEL` only if an ILI9488 is also connected.
+2. Use `make build` and `make flash PORT=COMxx` in `simulation\s3` or the S3 terminal's Build and Flash buttons. Use the [normal C3 firmware](../module-controller/README.md) with the correct identity for each module. Connect the [Pico 2](#raspberry-pi-pico-2-gpio-bridge) instead of the physical peripherals. Do not open a second monitor on the same port.
+3. Connect the S3 console and Pico terminals. Confirm the Pico identity, loaded mass (36 g) and S3 mirror. **Encoder**, **OK** and **Cancel** operate the first Pico's GPIOs regardless of the selected plant. There is no card injection. Sign-in and authenticated dispensing require the deferred physical NFC reader driver.
+4. Verify the controls and sensor overrides independently. A completed dispense should give one BLE command, two servo legs, one IR entry, a 6 g mass decrease and a correlated result. A write acknowledgement alone is not a dispense. To reload, disconnect while idle and restart the bench.
 
 ### Remote backend on the ESP32-S3
 
 The main controller defaults to HTTPS on `pi5-lab00.tail2247b2.ts.net` and MQTTS on port 8443. Existing local configurations may retain older URLs; check **Main controller network** in `idf.py menuconfig`. Disable development HTTP and the reverse tunnel for Funnel. Set the broker username and password locally if required. Both TLS clients use the ESP-IDF certificate bundle; an explicit REST server certificate takes precedence. The USB controls and local display mirror do not use Funnel.
 
-On the S3 with 8 MB embedded octal PSRAM, enable `SPIRAM`, `SPIRAM_MODE_OCT`, `SPIRAM_USE_MALLOC`, `SPIRAM_MALLOC_ALWAYSINTERNAL=512`, `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`, `MBEDTLS_EXTERNAL_MEM_ALLOC` and `LV_USE_CLIB_MALLOC` for the combined display, BLE and TLS build. These settings are board-specific. Confirm PSRAM initialization and a successful device configuration request before presenting a test card.
+On the S3 with 8 MB embedded octal PSRAM, enable `SPIRAM`, `SPIRAM_MODE_OCT`, `SPIRAM_USE_MALLOC`, `SPIRAM_MALLOC_ALWAYSINTERNAL=512`, `SPIRAM_TRY_ALLOCATE_WIFI_LWIP`, `MBEDTLS_EXTERNAL_MEM_ALLOC` and `LV_USE_CLIB_MALLOC` for the combined display, BLE and TLS build. These settings are board-specific. Confirm PSRAM initialization and a successful device configuration request in the S3 logs.
 
 Use the main controller's custom `partitions.csv` for the combined firmware. It keeps the original NVS, PHY and factory offsets and expands the factory slot to 2 MiB. Use a full `idf.py flash` when switching tables, not `app-flash`.
-
-### Timing and verification
 
 ### Bench controls
 
 - Click the MuJoCo image to focus it. Left-drag to orbit, right-drag to pan, hold Shift for horizontal motion, and scroll or middle-drag to zoom. Double-click or use **Reset view** to restore the overview. Camera movement does not advance the simulation.
-- Select a plant above the viewport. The controls below RFID override that plant independently. **Servo** maps the C3's 0–90° command to 0–13° of simulated rocker travel. Moving it can release a simulated capsule. It does not drive a physical servo. **IR** forces clear or blocked. **Weight** overrides the reported mass (0–100 g); click the numeric value to type grams. Overrides affect live HIL feedback, not just the readout. **Auto** restores one input, **Auto all** returns the plant to controller commands and simulated sensors without replenishing stock.
-- Each `[[module_logs]]` entry adds a read-only C3 tab under **Modules** (see `bench.example.toml`). Use a unique COM port per terminal. This does not add a simulated plant. Direct USB HIL C3s already have a tab; do not add them twice.
+- Select a plant above the viewport. The controls below the S3 buttons override that plant independently. **Servo** maps the C3's 0–90° command to 0–13° of simulated rocker travel. Moving it can release a simulated capsule. It does not drive a physical servo. **IR** forces clear or blocked. **Weight** overrides the reported mass (0–100 g); click the numeric value to type grams. Overrides affect live HIL feedback, not just the readout. **Auto** restores one input, **Auto all** returns the plant to controller commands and simulated sensors without replenishing stock.
+- Each `[[module_logs]]` entry adds a read-only C3 tab under **Modules** (see `bench.example.toml`). Use a unique COM port per terminal. This does not add a simulated plant.
 
-The [USB protocol](../module-controller/README.md#bench-protocol) separates terminal text from checksummed control frames. Servo IDs identify individual moves, not BLE requests. IR is a ray through capsule geometry at the CAD emitter height. The bench counts rising occlusions every 2 ms of simulation time and reports snapshots every 50 ms of wall time. Mass estimates capsules still supported by the rails, not load-cell deformation, noise or an HX711 waveform. Once settled the plant sleeps; the displayed real-time factor and lag refer to the last motion. The HIL model uses a 0.4 ms integration step; the original offline model keeps 0.1 ms. Do not use desktop timing to certify MCU deadlines.
+The [Pico USB protocol](pico2/hil_protocol.c) uses `@H1 <payload>*<XOR>` with an uppercase two-digit hex checksum of the payload and LF termination. Only a matching `HELLO PICO2:<moduleId>` enables output. `SERVO <id> <target>` identifies individual moves, not BLE requests. `SENSOR <seq> <mg> <blocked> <entries> <servoId> <reached>` reports snapshots every 50 ms. `INPUT NEXT`, `INPUT PREV`, `INPUT OK` and `INPUT CANCEL` request GPIO transitions. Busy or stale bridges reject input without retrying.
+
+IR is a ray through capsule geometry at the CAD emitter height. The bench counts rising occlusions every 2 ms of simulation time. Mass estimates capsules still supported by the rails, not load-cell deformation or noise. Once settled the plant sleeps; the displayed real-time factor and lag refer to the last motion. The HIL model uses a 0.4 ms integration step; the original offline model keeps 0.1 ms. Do not use desktop timing to certify MCU deadlines.
 
 The mirror sends `LCD1`, x/y/width/height (four little-endian u16), sequence (little-endian u32), then tightly packed little-endian RGB565. The bench rejects gaps or invalid bounds and waits for a fresh connection. Mirror loss is separate from C3 sensor loss.
 
+On USB the viewer sends `?` on open and scans for `LCDSTART`. `LCD0` plus twelve zero bytes is a one-second heartbeat and does not advance the sequence. After a three-second timeout the viewer reopens the port. A new connection or queue overflow schedules a full redraw in four-row stripes. TCP uses keepalive instead of application heartbeats and reconnects after two seconds.
+
 `cargo test` exercises the native renderer, seeded releases and empty cycle, terminal framing, virtual serial peer and pixel decoder. On hardware, also check wrong board, disconnected sensor link during a dispense, blocked/no beam, duplicate BLE IDs, display disconnect/reconnect, and flash handoff. Verify failures do not retry or deduct stock twice. Check actual panel colours, rotation and wiring separately. Host tests cannot verify radios, panel hardware or ESP32 timing.
 
-### Optional Raspberry Pi Pico 2 GPIO bridge
+### Raspberry Pi Pico 2 GPIO bridge
 
-For this mode only, replace the C3 USB HIL connection above with a Pico 2. The S3, BLE, Wi-Fi and display setup are unchanged. The Pico 2 is a USB peripheral emulator, not a replacement for the C3. **Disconnect the jumpers before flashing both boards.** From `module-controller`, run `idf.py -B build-pico2 -D MODULE_PICO2=1 -p COMxx flash` with the C3 port. This selects physical drivers with the bridge pinout, not the normal dispenser pins or USB HIL. Keep the default 215 counts/g, 6000 mg capsules, active-high IR and 0/90 degree servo settings.
+The Pico 2 is a USB peripheral emulator, not a replacement for the C3. **Disconnect the jumpers before flashing boards.** From `module-controller`, run `make flash PORT=COMxx` with the C3 port. Keep the default 215 counts/g, 6000 mg capsules, active-high IR and 0/90 degree servo settings.
 
 1. Flash `pico2\build\dispenser_bridge.uf2` by holding BOOTSEL while plugging the Pico 2 into USB, then copying the UF2 to the RP2350 drive. The default bridge ID is `demo-module-espresso`. Build another image for each different ID.
 2. With power off, disconnect the physical HX711, IR module and servo. Wire the **GPIO numbers** below, not header positions. Use 3.3 V logic, a common ground and separate USB power. Do not join supply rails or connect two outputs.
@@ -84,17 +85,18 @@ For this mode only, replace the C3 USB HIL connection above with a Pico 2. The S
 
    GPIO8 and GPIO9 are C3 boot straps. Both Pico inputs use pull-ups. Check for onboard peripherals on GPIO8 and do not press BOOT (GPIO9) while the C3 drives SCK. Do not mix old and new firmware or wiring.
 
-3. Edit the existing module in `bench.toml` (example port only). Use the **Pico's USB COM port**, not the C3's. Leave `pico2` absent or false for direct USB HIL. A bench can mix both types.
+   For the **first** Pico only, connect GP6 to S3 GPIO13 (encoder A), GP7 to GPIO14 (B), GP8 to GPIO15 (OK), GP9 to GPIO16 (Cancel), and GND to GND. Use these in place of the encoder and switches. The Pico pulls each line low or releases it to the S3 pull-up. One encoder cycle uses four 5 ms phases. Each button press lasts 60 ms followed by 50 ms released. Leave the other Picos' GP6–9 disconnected.
+
+3. Edit the existing module in `bench.toml` (example port only). Use the **Pico's USB COM port**, not the C3's.
 
    ```toml
    [[modules]]
    id = "demo-module-espresso"
    port = "COM11"
-   pico2 = true
    ```
 
 4. Power both boards, run `cargo run --locked` and connect the Pico terminal. Verify `PICO2:demo-module-espresso`. The C3 retries initialization while waiting for the bridge. After two fresh snapshots, the Pico supplies six **completed** empty reads (probe plus five tare samples), followed by 36 g. For a clean restart or an interrupted tare, reset the Pico and C3 together, not the C3 alone. The bench cannot flash ESP firmware through the Pico. Use the C3's own USB console separately for logs.
-5. Connect the S3 and request a dispense. Check the physical C3 reports a single entry and a 6 g drop. The Pico observes 500/1500 us PWM pulses and sends one `SERVO` per transition. PIO clocks 24 bits MSB first plus the gain pulse at about 10 samples/s. This emulates only channel A/gain 128. IR follows the snapshots; short beam crossings between snapshots are replayed as 2 ms pulses. After 500 ms without advancing frames the bridge stops offering samples and clears IR. USB and host timing are not measurements of the real sensors.
+5. The Pico observes 500/1500 us PWM pulses and sends one `SERVO` per transition. PIO clocks 24 bits MSB first plus the gain pulse at about 10 samples/s. This emulates only channel A/gain 128. IR follows the snapshots; short beam crossings between snapshots are replayed as 2 ms pulses. After 500 ms without advancing frames the bridge stops offering samples, releases the S3 inputs and clears IR. USB and host timing are not measurements of the real sensors.
 
 #### Rebuilding the Pico 2 firmware
 
@@ -111,9 +113,10 @@ cmake --build build
 Run the bridge logic test with native GCC from the same directory:
 
 ```powershell
-$inc = '..\..\module-controller\main\peripherals'
-gcc -std=c11 -Wall -Wextra -Werror -I $inc bridge_test.c "$inc\hil_protocol.c" -o build\bridge_test.exe
+gcc -std=c11 -Wall -Wextra -Werror bridge_test.c hil_protocol.c -o build\bridge_test.exe
 .\build\bridge_test.exe
+gcc -std=c11 -Wall -Wextra -Werror hil_protocol_test.c hil_protocol.c -o build\hil_protocol_test.exe
+.\build\hil_protocol_test.exe
 ```
 
 ## Offline mechanical tools
