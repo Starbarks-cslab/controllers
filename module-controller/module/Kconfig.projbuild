@@ -1,0 +1,51 @@
+menu "Module controller"
+
+config MODULE_CAPSULE_MG
+    int "Nominal capsule mass (mg)"
+    range 100 100000
+    default 6000
+
+config MODULE_WIFI_SSID
+    string "Wi-Fi SSID for UTC synchronization and MQTT"
+    default ""
+
+config MODULE_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+
+config MODULE_DISPENSER_ID
+    string "Dispenser ID"
+    default "demo-dispenser"
+    help
+        Use letters, digits, hyphens and underscores only.
+
+config MODULE_ID
+    string "Module ID"
+    default "demo-module-espresso"
+    help
+        Use letters, digits, hyphens and underscores only.
+
+config MODULE_MQTT_BROKER_URI
+    string "Direct MQTT broker URI (empty disables direct publishing)"
+    default ""
+    help
+        Use mqtts:// for a broker with a publicly trusted certificate.
+        Use mqtt:// only on a trusted local test network.
+
+config MODULE_MQTT_USERNAME
+    string "Direct MQTT broker username (optional)"
+    default ""
+
+config MODULE_MQTT_PASSWORD
+    string "Direct MQTT broker password (local configuration only)"
+    depends on MODULE_MQTT_USERNAME != ""
+    default ""
+
+config MODULE_FLAVOR_ID
+    string "Registered flavor ID for direct MQTT"
+    default ""
+    help
+        Required when a direct MQTT broker is configured. Match the flavor
+        assigned to this module in the dispenser registry.
+
+endmenu

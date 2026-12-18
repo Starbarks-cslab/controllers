@@ -469,7 +469,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         portENTER_CRITICAL(&status_lock);
         routes[peer - peers] = (module_route_t){0};
         if (command.link_id == peer->link_id && pending_locked(xTaskGetTickCount())) {
-            finish_locked(ESP_FAIL, "Module disconnected");
+            finish_locked(ESP_FAIL, "Module disconnected; dispense outcome unknown");
         }
         portEXIT_CRITICAL(&status_lock);
         memset(peer, 0, sizeof(*peer));
@@ -500,7 +500,7 @@ static void on_reset(int reason)
     set_ready(false);
     portENTER_CRITICAL(&status_lock);
     memset(routes, 0, sizeof(routes));
-    if (pending_locked(xTaskGetTickCount())) finish_locked(ESP_FAIL, "BLE reset");
+    if (pending_locked(xTaskGetTickCount())) finish_locked(ESP_FAIL, "BLE reset; dispense outcome unknown");
     portEXIT_CRITICAL(&status_lock);
     memset(peers, 0, sizeof(peers));
     ESP_LOGE(TAG, "BLE host reset (reason %d)", reason);

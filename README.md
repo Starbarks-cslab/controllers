@@ -5,7 +5,7 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | Folder | Role | Chip |
 |---|---|---|
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
-| `module-controller/` | One per capsule flavor: BLE status with zero-valued sensor readings | ESP32-C3 (4 MB flash) |
+| `module-controller/` | One per capsule flavor: BLE commands, servo control, IR and weight verification | ESP32-C3 (4 MB flash) |
 
 Using UTC synchronization from `pool.ntp.org`
 
@@ -36,7 +36,19 @@ With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi, run 
 ## Serial mock input
 
 For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
-Run `python3 tools/mockgui/mockgui.py` to interact with the machine without hardware
+Run `python3 tools/mockgui/mockgui.py` to emulate the card and buttons.
+Only the input is simulated: confirming a valid selection **can move the
+physical servo and report a real dispensing event**.
+
+## BLE dispensing
+
+After checking the session, budget and stock, the S3 sends one `dispense`
+write to a fresh, idle [C3 module](module-controller/README.md#ble).
+The receiver handles indications independently of the user input task.
+The S3 waits up to 12 seconds for a matching result on the same BLE link.
+Only verified success triggers a server event. A rejection, failed verification,
+disconnect or timeout ends the session without automatic retry. An unknown
+outcome is not proof that the capsule stayed in the dispenser.
 
 ## Scheduling analysis
 

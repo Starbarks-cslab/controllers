@@ -21,4 +21,4 @@ idf_component_register(SRCS "main.c"
                             "service/machine_snapshot.c"
                             ${mock_input_sources}
                        INCLUDE_DIRS "." "drivers/include"
-                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_driver_gpio esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif)
+                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_hw_support esp_driver_gpio esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif)
