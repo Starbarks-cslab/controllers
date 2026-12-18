@@ -35,6 +35,10 @@ void module_receiver_task(void *arg)
                      status.module_id, status.dispenser_id);
             continue;
         }
+        if (!ble_accept_status(&message, &status)) {
+            ESP_LOGW(TAG, "Ignoring stale or unmatched BLE status for %s", status.module_id);
+            continue;
+        }
         err = machine_identity_observe_module(status.module_id);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot record BLE confirmation for module %s: %s", status.module_id, esp_err_to_name(err));

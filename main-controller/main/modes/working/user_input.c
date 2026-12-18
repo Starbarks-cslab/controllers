@@ -9,8 +9,9 @@
 #include <string.h>
 
 #include "esp_log.h"
+#include "esp_random.h"
 
-#include "ble/module_status.h"
+#include "ble/ble.h"
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
 #include "state/user_auth.h"
@@ -137,6 +138,37 @@ static void login(const char *card_identifier)
     ESP_LOGI(TAG, "User session established");
 }
 
+static void dispense_selected(const char *module_id, const char *flavor_id, const char *card)
+{
+    static uint32_t next_id;
+    if (!next_id) next_id = esp_random();
+    if (++next_id == 0) ++next_id;
+    const uint32_t id = next_id;
+    if (ble_dispense(module_id, id) != ESP_OK) {
+        fail_with_message("Module busy or unavailable");
+        return;
+    }
+    machine_state_set_phase(MACHINE_PHASE_DISPENSING, "Dispensing");
+    ESP_LOGI(TAG, "Dispense module=%s request=%" PRIu32, module_id, id);
+    char reason[96] = {0};
+    esp_err_t err;
+    do {
+        vTaskDelay(pdMS_TO_TICKS(100));
+        err = ble_dispense_result(id, reason, sizeof(reason));
+    } while (err == ESP_ERR_NOT_FINISHED);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Dispense request=%" PRIu32 ": %s", id, reason);
+        fail_with_message(err == ESP_ERR_TIMEOUT ? "Dispense outcome unknown; check dispenser" :
+                          reason[0] ? reason : "Dispense failed");
+        return;
+    }
+
+    err = report_dispense_success(module_id, flavor_id, card);
+    user_auth_clear();
+    machine_state_set_phase(MACHINE_PHASE_LOGIN, err == ESP_OK
+        ? "Capsule dispensed" : "Dispensed; event delivery uncertain");
+}
+
 static void request_dispense(int16_t selected_index)
 {
     const user_auth_snapshot_t auth = user_auth_get();
@@ -201,13 +233,7 @@ static void request_dispense(int16_t selected_index)
                 if (found && index <= INT16_MAX) machine_state_move((int32_t)index, module_count());
                 ESP_LOGW(TAG, "%s", message);
             } else {
-                machine_state_set_phase(MACHINE_PHASE_LOADING, "Reporting mock dispense");
-                ESP_LOGW(TAG, "Simulating dispense; no capsule was dispensed");
-                err = report_dispense_success(module_id, flavor_id, auth.card_identifier);
-                user_auth_clear();
-                machine_state_set_phase(MACHINE_PHASE_LOGIN, err == ESP_OK
-                    ? "Mock event submitted; no capsule dispensed"
-                    : "Mock event delivery uncertain; check logs");
+                dispense_selected(module_id, flavor_id, auth.card_identifier);
             }
         }
     }
