@@ -33,6 +33,10 @@ endmenu
 
 menu "Main controller development"
 
+config MACHINE_ILI9488_DISPLAY
+    bool "Enable ILI9488 SPI state display"
+    default n
+
 config MACHINE_MOCK_INPUT
     bool "Enable serial mock user input"
     depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG

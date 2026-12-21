@@ -20,7 +20,9 @@ static const char *TAG = "api_client";
 typedef struct {
     char *data;
     size_t length;
+    size_t capacity;
     bool overflow;
+    bool allocation_failed;
 } response_buffer_t;
 
 static esp_err_t receive_response(esp_http_client_event_t *event)
@@ -30,10 +32,30 @@ static esp_err_t receive_response(esp_http_client_event_t *event)
         return ESP_OK;
     }
 
+    if (buffer->overflow || buffer->allocation_failed) {
+        return ESP_FAIL;
+    }
     size_t length = (size_t)event->data_len;
     if (length > API_MAX_RESPONSE_SIZE - buffer->length) {
         buffer->overflow = true;
         return ESP_FAIL;
+    }
+    size_t required = buffer->length + length + 1;
+    if (required > buffer->capacity) {
+        size_t capacity = buffer->capacity;
+        while (capacity < required) {
+            capacity *= 2;
+        }
+        if (capacity > API_MAX_RESPONSE_SIZE + 1) {
+            capacity = API_MAX_RESPONSE_SIZE + 1;
+        }
+        char *data = realloc(buffer->data, capacity);
+        if (!data) {
+            buffer->allocation_failed = true;
+            return ESP_FAIL;
+        }
+        buffer->data = data;
+        buffer->capacity = capacity;
     }
     memcpy(buffer->data + buffer->length, event->data, length);
     buffer->length += length;
@@ -120,15 +142,16 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     }
     size_t url_size = base_length + strlen(path) + 1;
     char *url = malloc(url_size);
-    char *body = malloc(API_MAX_RESPONSE_SIZE + 1);
+    char *body = malloc(1);
     if (!url || !body) {
+        ESP_LOGE(TAG, "Cannot allocate request URL or response buffer");
         free(url);
         free(body);
         return ESP_ERR_NO_MEM;
     }
     snprintf(url, url_size, "%.*s%s", (int)base_length, config->base_url, path);
     body[0] = '\0';
-    response_buffer_t buffer = {.data = body};
+    response_buffer_t buffer = {.data = body, .capacity = 1};
 
     esp_http_client_config_t http_config = {
         .url = url,
@@ -140,6 +163,7 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     };
     esp_http_client_handle_t client = esp_http_client_init(&http_config);
     if (!client) {
+        ESP_LOGE(TAG, "Cannot initialize HTTP client");
         free(url);
         free(body);
         return ESP_ERR_NO_MEM;
@@ -163,17 +187,20 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
         if (buffer.overflow) {
             ESP_LOGE(TAG, "Response exceeds %d bytes", API_MAX_RESPONSE_SIZE);
             err = ESP_ERR_INVALID_SIZE;
+        } else if (buffer.allocation_failed) {
+            ESP_LOGE(TAG, "Cannot grow response buffer");
+            err = ESP_ERR_NO_MEM;
         } else if (err == ESP_OK && (status < 200 || status >= 300)) {
             ESP_LOGE(TAG, "HTTP request failed with status %d", status);
             err = ESP_FAIL;
         }
     }
-    if (err == ESP_OK && memchr(body, '\0', buffer.length)) {
+    if (err == ESP_OK && memchr(buffer.data, '\0', buffer.length)) {
         ESP_LOGE(TAG, "Response contains an embedded NUL");
         err = ESP_ERR_INVALID_RESPONSE;
     }
     if (err == ESP_OK) {
-        *response = cJSON_ParseWithOpts(body, NULL, 1);
+        *response = cJSON_ParseWithOpts(buffer.data, NULL, 1);
         if (!*response) {
             ESP_LOGE(TAG, "Response is not valid JSON");
             err = ESP_ERR_INVALID_RESPONSE;
@@ -184,7 +211,7 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     }
     esp_http_client_cleanup(client);
     free(url);
-    free(body);
+    free(buffer.data);
     return err;
 }
 

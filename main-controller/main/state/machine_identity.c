@@ -7,12 +7,16 @@
 #include "freertos/semphr.h"
 
 #include "esp_log.h"
+#include "esp_timer.h"
 
 #include "ble/module_status.h"
 #include "service/service.h"
 
+#define MODULE_STATUS_TIMEOUT_US (5 * 1000 * 1000)
+
 typedef struct observed_module {
     char module_id[MODULE_ID_MAX_LENGTH + 1];
+    int64_t last_seen;
     struct observed_module *next;
 } observed_module_t;
 
@@ -37,6 +41,28 @@ const machine_snapshot_t* machine_identity_acquire(void)
     configASSERT(identity_lock != NULL);
     BaseType_t taken = xSemaphoreTake(identity_lock, portMAX_DELAY);
     configASSERT(taken == pdTRUE);
+    int64_t now = esp_timer_get_time();
+    observed_module_t **link = &observed_modules;
+    while (*link) {
+        observed_module_t *observed = *link;
+        if (now - observed->last_seen >= MODULE_STATUS_TIMEOUT_US) {
+            *link = observed->next;
+            free(observed);
+        } else {
+            link = &observed->next;
+        }
+    }
+    if (current) {
+        for (size_t i = 0; i < current->module_count; ++i) {
+            current->modules[i].ble_confirmed = false;
+            for (const observed_module_t *observed = observed_modules; observed; observed = observed->next) {
+                if (strcmp(current->modules[i].module_id, observed->module_id) == 0) {
+                    current->modules[i].ble_confirmed = true;
+                    break;
+                }
+            }
+        }
+    }
     return current;
 }
 
@@ -65,6 +91,7 @@ esp_err_t machine_identity_observe_module(const char *module_id)
         observed->next = observed_modules;
         observed_modules = observed;
     }
+    observed->last_seen = esp_timer_get_time();
     if (current) {
         for (size_t i = 0; i < current->module_count; ++i) {
             if (strcmp(current->modules[i].module_id, module_id) == 0) {

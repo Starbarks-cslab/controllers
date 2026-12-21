@@ -7,7 +7,9 @@ Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projec
 | `main-controller/` | One per dispenser: user input, server and broker communication, module coordination | ESP32-S3 (8 MB flash) |
 | `module-controller/` | One per capsule flavor: BLE commands, servo control, IR and weight verification | ESP32-C3 (4 MB flash) |
 
-Using UTC synchronization from `pool.ntp.org`
+The main controller synchronizes UTC from `pool.ntp.org` and timestamps module
+statuses received over BLE. Module controllers can use optional Wi-Fi for UTC
+synchronization and direct MQTT; without Wi-Fi credentials, they use BLE only.
 
 ## Prerequisites
 
@@ -61,4 +63,6 @@ replay of persisted captures. Serial captures default to one minute.
 
 ## Tests
 
-Hardware and server reachability tests in `tests/`
+Hardware and server reachability tests are in `tests/`. See
+[`tests/e2e/README.md`](tests/e2e/README.md) for opt-in pytest tests using the
+real controller, BLE module, and server.

@@ -53,5 +53,6 @@ typedef enum {
 } machine_stock_t;
 
 machine_stock_t machine_module_stock(const machine_module_t *module);
+const char *machine_module_unavailable_reason(const machine_module_t *module);
 esp_err_t machine_snapshot_parse(cJSON *json, machine_snapshot_t **snapshot);
 void machine_snapshot_delete(machine_snapshot_t *snapshot);
