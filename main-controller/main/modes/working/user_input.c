@@ -63,7 +63,7 @@ static bool machine_accepts_input(void)
     return state == MACHINE_IDLE || state == MACHINE_WORKING;
 }
 
-static bool modules_ready(char *message, size_t size, size_t *count)
+static bool modules_available_for_selection(char *message, size_t size, size_t *count)
 {
     const machine_snapshot_t *identity = machine_identity_acquire();
     bool ready = false;
@@ -76,19 +76,6 @@ static bool modules_ready(char *message, size_t size, size_t *count)
     } else {
         ready = true;
         *count = identity->module_count;
-        for (size_t i = 0; i < identity->module_count; ++i) {
-            const machine_module_t *module = &identity->modules[i];
-            if (!module->ble_confirmed) {
-                if (strlen(module->module_id) > MODULE_ID_MAX_LENGTH) {
-                    snprintf(message, size, "Invalid module ID in machine configuration");
-                    ESP_LOGE(TAG, "Module ID exceeds BLE limit: %s", module->module_id);
-                } else {
-                    snprintf(message, size, "Module %s has not reported over BLE", module->module_id);
-                }
-                ready = false;
-                break;
-            }
-        }
     }
     machine_identity_release();
     return ready;
@@ -126,7 +113,7 @@ static void login(const char *card_identifier)
 
     char message[MACHINE_STATE_MESSAGE_SIZE];
     size_t count;
-    if (!modules_ready(message, sizeof(message), &count)) {
+    if (!modules_available_for_selection(message, sizeof(message), &count)) {
         fail_with_message(message);
         return;
     }
@@ -176,11 +163,22 @@ static void request_dispense(int16_t selected_index)
     const machine_snapshot_t *identity = machine_identity_acquire();
     char *module_id = NULL;
     char *flavor_id = NULL;
+    const char *unavailable = NULL;
     if (identity && selected_index >= 0 && (size_t)selected_index < identity->module_count) {
-        module_id = strdup(identity->modules[selected_index].module_id);
-        flavor_id = strdup(identity->modules[selected_index].flavor_id);
+        const machine_module_t *module = &identity->modules[selected_index];
+        unavailable = machine_module_unavailable_reason(module);
+        if (!unavailable) {
+            module_id = strdup(module->module_id);
+            flavor_id = strdup(module->flavor_id);
+        }
     }
     machine_identity_release();
+    if (unavailable) {
+        machine_state_set_phase(MACHINE_PHASE_SELECTION, unavailable);
+        machine_state_move(selected_index, module_count());
+        ESP_LOGW(TAG, "Selected capsule unavailable: %s", unavailable);
+        return;
+    }
     if (!module_id || !flavor_id) {
         free(module_id);
         free(flavor_id);
@@ -206,10 +204,9 @@ static void request_dispense(int16_t selected_index)
         } else if (!machine_accepts_input()) {
             fail_with_message("Machine unavailable");
         } else {
-            machine_stock_t stock = MACHINE_STOCK_UNCERTAIN;
             bool found = false;
-            bool ready = false;
             size_t index = 0;
+            const char *reason = NULL;
             identity = machine_identity_acquire();
             if (identity) {
                 for (size_t i = 0; i < identity->module_count; ++i) {
@@ -217,19 +214,16 @@ static void request_dispense(int16_t selected_index)
                     if (strcmp(module->module_id, module_id) == 0 &&
                         strcmp(module->flavor_id, flavor_id) == 0) {
                         found = true;
-                        ready = module->ble_confirmed;
-                        stock = machine_module_stock(module);
+                        reason = machine_module_unavailable_reason(module);
                         index = i;
                         break;
                     }
                 }
             }
             machine_identity_release();
-            if (!found || !ready || stock != MACHINE_STOCK_AVAILABLE || index > INT16_MAX) {
+            if (!found || reason || index > INT16_MAX) {
                 const char *message = !found ? "Selection is no longer available" :
-                    !ready ? "Selected module has not reported over BLE" :
-                    stock == MACHINE_STOCK_EMPTY ? "Selected flavor is out of stock" :
-                    "Selected flavor stock is uncertain";
+                    reason ? reason : "Selection is no longer available";
                 machine_state_set_phase(MACHINE_PHASE_SELECTION, message);
                 if (found && index <= INT16_MAX) machine_state_move((int32_t)index, module_count());
                 ESP_LOGW(TAG, "%s", message);
@@ -280,7 +274,7 @@ void user_input_task(void *arg)
                 size_t count;
                 if (user_auth_get().remaining_capsules <= 0) {
                     fail_with_message("No capsules remaining");
-                } else if (!modules_ready(message, sizeof(message), &count)) {
+                } else if (!modules_available_for_selection(message, sizeof(message), &count)) {
                     fail_with_message(message);
                 } else if ((size_t)machine.selected_index >= count) {
                     fail_with_message("Selection is no longer available");

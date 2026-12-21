@@ -2,6 +2,7 @@
 build/
 build-analysis/
 build-analysis-serial/
+build-display/
 **/analysis/captures/
 build-comm-test/
 sdkconfig

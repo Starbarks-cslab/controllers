@@ -21,6 +21,17 @@ machine_stock_t machine_module_stock(const machine_module_t *module)
         ? MACHINE_STOCK_AVAILABLE : MACHINE_STOCK_EMPTY;
 }
 
+const char *machine_module_unavailable_reason(const machine_module_t *module)
+{
+    if (!module->ble_confirmed) return "Module offline";
+    switch (machine_module_stock(module)) {
+    case MACHINE_STOCK_EMPTY: return "Out of stock";
+    case MACHINE_STOCK_UNCERTAIN: return "Stock uncertain";
+    case MACHINE_STOCK_AVAILABLE: return NULL;
+    }
+    return "Stock uncertain";
+}
+
 static bool json_read_text(const cJSON *object, const char *name, const char **value, bool required)
 {
     const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, name);

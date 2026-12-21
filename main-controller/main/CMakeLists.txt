@@ -3,6 +3,11 @@ if(CONFIG_MACHINE_MOCK_INPUT)
     list(APPEND mock_input_sources "drivers/mock/input_driver.c")
 endif()
 
+set(display_sources)
+if(CONFIG_MACHINE_ILI9488_DISPLAY)
+    list(APPEND display_sources "drivers/display/display.c")
+endif()
+
 idf_component_register(SRCS "main.c"
                             "../../common/mqtt/mqtt.c"
                             "../../common/ble/ble.c"
@@ -19,6 +24,7 @@ idf_component_register(SRCS "main.c"
                             "service/service.c"
                             "service/api_client.c"
                             "service/machine_snapshot.c"
+                            ${display_sources}
                             ${mock_input_sources}
                        INCLUDE_DIRS "." "drivers/include"
-                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_hw_support esp_driver_gpio esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif)
+                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_hw_support esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_lcd esp_netif esp_timer atanisoft__esp_lcd_ili9488 espressif__esp_lvgl_port lvgl__lvgl)

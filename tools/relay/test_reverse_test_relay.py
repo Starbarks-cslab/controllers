@@ -88,6 +88,22 @@ class ReverseTestRelayTests(unittest.TestCase):
         relay_streams_mock.assert_called_once_with(second_relay, upstream.__enter__(), b"second")
         sleep.assert_called_once_with(0.25)
 
+    @patch("reverse_test_relay.time.sleep")
+    @patch("reverse_test_relay.relay_streams")
+    @patch("reverse_test_relay.socket.create_connection")
+    def test_recovers_from_stale_connection(self, connect, relay_streams_mock, sleep):
+        stale, relay, upstream = MagicMock(), MagicMock(), MagicMock()
+        stale.recv.side_effect = TimeoutError("no request")
+        relay.recv.return_value = b"request"
+        connect.side_effect = [stale, relay, upstream, KeyboardInterrupt()]
+        with patch("sys.argv", ["relay", "127.0.0.1"]), self.assertRaises(KeyboardInterrupt):
+            main()
+
+        stale.settimeout.assert_called_once_with(12)
+        self.assertEqual(relay.settimeout.call_args_list, [call(12), call(None)])
+        relay_streams_mock.assert_called_once_with(relay, upstream.__enter__(), b"request")
+        sleep.assert_called_once_with(0.25)
+
 
 if __name__ == "__main__":
     unittest.main()

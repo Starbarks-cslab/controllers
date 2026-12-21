@@ -60,12 +60,13 @@ def main() -> int:
         deadline = time.monotonic() + 120
         with relay:
             try:
-                relay.settimeout(None)
+                relay.settimeout(12)
                 print("ESP connected; waiting for its request.", flush=True)
                 first = relay.recv(4096)
                 if not first:
                     print("ESP closed the tunnel without sending a request.", file=sys.stderr)
                     continue
+                relay.settimeout(None)
                 with socket.create_connection(("127.0.0.1", 18080), timeout=5) as upstream:
                     upstream.settimeout(None)
                     relay_streams(relay, upstream, first)
