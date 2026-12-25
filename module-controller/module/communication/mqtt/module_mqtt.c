@@ -16,6 +16,8 @@
 static const char *TAG = "module_mqtt";
 static _Atomic(esp_mqtt_client_handle_t) client;
 static atomic_bool connected;
+/* The registered module ID, so the server can match the connection to its record. */
+static const char client_id[] = CONFIG_MODULE_ID;
 
 static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -43,14 +45,12 @@ static void on_mqtt_event(void *arg, esp_event_base_t base, int32_t id, void *da
 
 static esp_err_t start_client(void)
 {
-    uint8_t mac[6];
-    esp_err_t err = esp_wifi_get_mac(WIFI_IF_STA, mac);
-    if (err != ESP_OK) return err;
-
-    char client_id[sizeof("module-controller-000000000000")];
-    snprintf(client_id, sizeof(client_id), "module-controller-%02x%02x%02x%02x%02x%02x",
-             (unsigned)mac[0], (unsigned)mac[1], (unsigned)mac[2],
-             (unsigned)mac[3], (unsigned)mac[4], (unsigned)mac[5]);
+    /* The ID is also a topic level of the peripheral report. */
+    if (client_id[0] == '\0' || strpbrk(client_id, "/+#")) {
+        ESP_LOGE(TAG, "Module ID cannot be used as an MQTT client ID");
+        return ESP_ERR_INVALID_ARG;
+    }
+    esp_err_t err;
     esp_mqtt_client_config_t config = {
         .broker.address.uri = CONFIG_MODULE_MQTT_BROKER_URI,
         .credentials.client_id = client_id,
@@ -82,6 +82,11 @@ static esp_err_t start_client(void)
 
     client = new_client;
     return ESP_OK;
+}
+
+const char *module_mqtt_client_id(void)
+{
+    return client_id;
 }
 
 bool module_mqtt_is_connected(void)

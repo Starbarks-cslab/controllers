@@ -4,6 +4,7 @@
 #include "sdkconfig.h"
 #include "communication/ble/ble_status.h"
 #include "communication/ble/module_ble.h"
+#include "communication/mqtt/mqtt_peripherals.h"
 #include "communication/mqtt/mqtt_status.h"
 #include "operation.h"
 #include "task_config.h"
@@ -18,6 +19,7 @@ static void publish_status(void)
     bool mqtt_ready = mqtt_status_ready();
     // Consume a completed operation once per tick, even when both links are down.
     operation_t current = operation_take_status();
+    if (mqtt_ready) mqtt_peripherals_report(measure_snapshot().valid);
     if (!subscription && !mqtt_ready) return;
 
     sensor_snapshot_t sample = measure_snapshot();
