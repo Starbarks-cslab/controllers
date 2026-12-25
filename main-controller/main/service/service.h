@@ -6,7 +6,6 @@
 esp_err_t service_init(void);
 const char *service_device_id(void);
 esp_err_t get_machine_snapshot(machine_snapshot_t **snapshot, int *http_status);
-esp_err_t publish_machine_status(const api_main_status_t *status, int *http_status);
 void report_machine_status(void);
 void report_module_status(const module_status_t *status);
 esp_err_t report_dispense_success(const char *module_id, const char *flavor_id, const char *card_identifier);

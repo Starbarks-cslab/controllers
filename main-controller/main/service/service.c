@@ -97,15 +97,6 @@ esp_err_t get_machine_snapshot(machine_snapshot_t **snapshot, int *http_status)
     return ESP_OK;
 }
 
-esp_err_t publish_machine_status(const api_main_status_t *status, int *http_status)
-{
-    esp_err_t err = begin_request();
-    if (err != ESP_OK) return err;
-    err = api_post_main_status(&api_config, status, http_status);
-    end_request();
-    return err;
-}
-
 void report_machine_status(void)
 {
     if (!wifi_is_connected()) {
@@ -125,20 +116,9 @@ void report_machine_status(void)
     } else if (snapshot.state == MACHINE_BOOTING || snapshot.state == MACHINE_MAINTENANCE) {
         fault = machine_state_name(snapshot.state);
     }
-    const api_main_status_t status = {
-        .timestamp = timestamp,
-        .connection = "primary",
-        .fault = fault,
-    };
-    err = mqtt_publish_main_status(service_device_id(), status.timestamp, status.connection, status.fault);
+    err = mqtt_publish_main_status(service_device_id(), timestamp, "primary", fault);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Cannot publish main status over MQTT: %s", esp_err_to_name(err));
-    }
-    int http_status = 0;
-    err = publish_machine_status(&status, &http_status);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot report machine status: %s (HTTP %d)",
-                 esp_err_to_name(err), http_status);
     }
 }
 
@@ -174,20 +154,6 @@ void report_module_status(const module_status_t *status)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Cannot publish module %s over MQTT: %s",
                  status->module_id, esp_err_to_name(err));
-    }
-    int http_status = 0;
-    if (wifi_is_connected()) {
-        err = begin_request();
-        if (err == ESP_OK) {
-            err = api_post_module_status(&api_config, status, flavor_id, &http_status);
-            end_request();
-        }
-    } else {
-        err = ESP_ERR_INVALID_STATE;
-    }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot publish module %s over REST: %s (HTTP %d)",
-                 status->module_id, esp_err_to_name(err), http_status);
     }
     free(flavor_id);
 }
