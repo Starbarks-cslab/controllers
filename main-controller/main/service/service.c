@@ -26,7 +26,7 @@ static const api_client_config_t api_config = {
 #else
     .base_url = CONFIG_MACHINE_API_BASE_URL,
 #endif
-    .device_id = "demo-dispenser",
+    .device_id = CONFIG_MACHINE_DEVICE_ID,
     .device_key = "demo-device-key-32-chars-0123456789",
     .server_cert_pem = NULL,
 #ifdef CONFIG_MACHINE_ALLOW_INSECURE_HTTP

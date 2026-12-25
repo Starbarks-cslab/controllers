@@ -20,6 +20,11 @@
 #define MOCK_INPUT_STACK            4096
 #define MOCK_INPUT_CORE             1
 
+/* Demo login (stands in for the NFC reader) */
+#define DEMO_LOGIN_PRIORITY         5
+#define DEMO_LOGIN_STACK            3072
+#define DEMO_LOGIN_CORE             1
+
 /* S3-02 Data Dispatcher (aperiodic) */
 #define DATA_DISPATCHER_PRIORITY    4
 #define DATA_DISPATCHER_STACK       8192

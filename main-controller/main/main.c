@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 
+#include "demo_login.h"
 #include "state/machine_identity.h"
 #include "state/machine_state.h"
 #include "service/service.h"
@@ -119,6 +120,13 @@ void app_main(void)
     err = input_driver_start(user_input_queue);
     if (err != ESP_OK) {
         report_startup_failure("Mock input setup failed", err);
+        return;
+    }
+#endif
+#if CONFIG_MACHINE_DEMO_LOGIN
+    err = demo_login_start(user_input_queue);
+    if (err != ESP_OK) {
+        report_startup_failure("Demo login setup failed", err);
         return;
     }
 #endif

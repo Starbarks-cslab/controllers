@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "state/user_auth.h"
@@ -156,6 +157,8 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     esp_http_client_config_t http_config = {
         .url = url,
         .cert_pem = config->server_cert_pem,
+        /* Without a pinned certificate, HTTPS uses the public CA bundle. */
+        .crt_bundle_attach = config->server_cert_pem ? NULL : esp_crt_bundle_attach,
         .event_handler = receive_response,
         .user_data = &buffer,
         .timeout_ms = API_TIMEOUT_MS,
@@ -217,10 +220,10 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
 
 static bool valid_config(const api_client_config_t *config)
 {
+    /* An empty pinned certificate is a mistake; NULL selects the CA bundle. */
     return config &&
            valid_base_url(config->base_url, config->allow_insecure_http_for_development) &&
-           (strncmp(config->base_url, "http://", 7) == 0 ||
-            (config->server_cert_pem && *config->server_cert_pem));
+           (config->server_cert_pem == NULL || *config->server_cert_pem);
 }
 
 esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **response, int *http_status)

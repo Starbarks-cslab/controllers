@@ -11,7 +11,7 @@ typedef struct {
     const char *base_url;
     const char *device_id;
     const char *device_key;
-    const char *server_cert_pem;
+    const char *server_cert_pem;  /* NULL: verify HTTPS with the public CA bundle */
     bool allow_insecure_http_for_development;
 } api_client_config_t;
 

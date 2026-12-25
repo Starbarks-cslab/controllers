@@ -8,9 +8,28 @@ config MACHINE_WIFI_PASSWORD
     string "Wi-Fi password"
     default "plplplpl"
 
+config MACHINE_DEVICE_ID
+    string "Device ID"
+    default "demo-dispenser"
+    help
+        The dispenser's ID as registered on the server. Used for the REST API
+        and as the MQTT client ID.
+
 config MACHINE_MQTT_BROKER_URI
     string "MQTT broker URI"
     default "mqtt://10.155.106.85:1883"
+    help
+        Use mqtts:// for a broker with a publicly trusted certificate.
+        Use mqtt:// only on a trusted local test network.
+
+config MACHINE_MQTT_USERNAME
+    string "MQTT broker username (optional)"
+    default ""
+
+config MACHINE_MQTT_PASSWORD
+    string "MQTT broker password (local configuration only)"
+    depends on MACHINE_MQTT_USERNAME != ""
+    default ""
 
 config MACHINE_API_BASE_URL
     string "Machine API base URL"
@@ -41,5 +60,18 @@ config MACHINE_MOCK_INPUT
     bool "Enable serial mock user input"
     depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG
     default n
+
+config MACHINE_DEMO_LOGIN
+    bool "Demo: present a fixed card instead of the NFC reader"
+    default n
+    help
+        Presents MACHINE_DEMO_CARD whenever the machine waits on the login
+        screen, so a board without an NFC reader can show a full session.
+        Never enable it on a dispenser that is in service.
+
+config MACHINE_DEMO_CARD
+    string "Demo card identifier"
+    depends on MACHINE_DEMO_LOGIN
+    default "DEMO-ADMIN-CARD"
 
 endmenu

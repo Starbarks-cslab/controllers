@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
 #include "mqtt_client.h"
@@ -15,7 +16,8 @@ static const char *MAIN_STATUS_TOPIC_FORMAT = "capsule-dispenser/v1/%s/main/stat
 static const char *MODULE_STATUS_TOPIC_FORMAT = "capsule-dispenser/v1/%s/modules/%s/status";
 static const char *EVENT_TOPIC_FORMAT = "capsule-dispenser/v1/%s/events";
 static esp_mqtt_client_handle_t client;
-static char client_id[40];
+/* The registered device ID, so the server can match the connection to its record. */
+static const char client_id[] = CONFIG_MACHINE_DEVICE_ID;
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
                                int32_t event_id, void *event_data)
@@ -48,26 +50,25 @@ esp_err_t mqtt_init(void)
         return ESP_ERR_INVALID_STATE;
     }
 
-    uint8_t mac[6];
-    esp_err_t err = esp_wifi_get_mac(WIFI_IF_STA, mac);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot read Wi-Fi MAC address: %s", esp_err_to_name(err));
-        return err;
+    if (client_id[0] == '\0' || strpbrk(client_id, "/+#")) {
+        ESP_LOGE(TAG, "Device ID cannot be used as an MQTT client ID");
+        return ESP_ERR_INVALID_ARG;
     }
+    esp_err_t err;
 
-    int id_length = snprintf(client_id, sizeof(client_id),
-                             "main-controller-%02x%02x%02x%02x%02x%02x",
-                             (unsigned)mac[0], (unsigned)mac[1], (unsigned)mac[2],
-                             (unsigned)mac[3], (unsigned)mac[4], (unsigned)mac[5]);
-    if (id_length < 0 || (size_t)id_length >= sizeof(client_id)) {
-        ESP_LOGE(TAG, "Cannot format MQTT client ID");
-        return ESP_FAIL;
-    }
-
-    const esp_mqtt_client_config_t config = {
+    esp_mqtt_client_config_t config = {
         .broker.address.uri = CONFIG_MACHINE_MQTT_BROKER_URI,
         .credentials.client_id = client_id,
     };
+    if (strncmp(CONFIG_MACHINE_MQTT_BROKER_URI, "mqtts://", 8) == 0) {
+        config.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+    }
+    if (CONFIG_MACHINE_MQTT_USERNAME[0] != '\0') {
+        config.credentials.username = CONFIG_MACHINE_MQTT_USERNAME;
+#ifdef CONFIG_MACHINE_MQTT_PASSWORD
+        config.credentials.authentication.password = CONFIG_MACHINE_MQTT_PASSWORD;
+#endif
+    }
     client = esp_mqtt_client_init(&config);
     if (client == NULL) {
         ESP_LOGE(TAG, "Cannot create MQTT client");
