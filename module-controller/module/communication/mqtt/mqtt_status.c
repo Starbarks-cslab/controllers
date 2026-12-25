@@ -24,7 +24,7 @@ static void mqtt_status_task(void *arg)
         if (!module_mqtt_is_connected()) continue;
 
         char *json = NULL;
-        esp_err_t err = module_status_to_server_json(&status, CONFIG_MODULE_FLAVOR_ID, &json);
+        esp_err_t err = module_status_to_server_json(&status, CONFIG_MODULE_FLAVOR_ID, NULL, &json);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot encode module status: %s", esp_err_to_name(err));
             continue;

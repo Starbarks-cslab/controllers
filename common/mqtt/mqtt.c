@@ -163,7 +163,7 @@ esp_err_t mqtt_publish_module_status(const module_status_t *status, const char *
         return ESP_ERR_INVALID_SIZE;
     }
     char *json = NULL;
-    esp_err_t err = module_status_to_server_json(status, flavor_id, &json);
+    esp_err_t err = module_status_to_server_json(status, flavor_id, "main", &json);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Cannot encode module status: %s", esp_err_to_name(err));
         return err;
