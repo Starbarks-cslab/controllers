@@ -25,6 +25,17 @@ static atomic_uint_fast16_t connection = BLE_HS_CONN_HANDLE_NONE;
 static atomic_uint subscription;
 static uint32_t next_subscription;
 static atomic_bool host_running;
+static atomic_uint indications_sent;
+static atomic_uint indications_confirmed;
+static atomic_uint indications_failed;
+static atomic_bool awaiting_confirmation;
+
+/* Records the outcome of the indication in flight, once. */
+static void indication_finished(bool confirmed)
+{
+    if (!atomic_exchange(&awaiting_confirmation, false)) return;
+    atomic_fetch_add(confirmed ? &indications_confirmed : &indications_failed, 1);
+}
 
 static ble_uuid128_t service_uuid = MODULE_CONTROL_SERVICE_UUID;
 static const ble_uuid128_t status_uuid = MODULE_CONTROL_STATUS_UUID;
@@ -114,6 +125,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         atomic_store(&subscription, 0);
         atomic_store(&connection, BLE_HS_CONN_HANDLE_NONE);
+        indication_finished(false);
         ESP_LOGI(TAG, "BLE disconnected: %d", event->disconnect.reason);
         advertise();
         break;
@@ -130,9 +142,16 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         }
         break;
     case BLE_GAP_EVENT_NOTIFY_TX:
-        if (event->notify_tx.indication && event->notify_tx.status != 0 &&
-            event->notify_tx.status != BLE_HS_EDONE) {
-            ESP_LOGW(TAG, "Status indication failed: %d", event->notify_tx.status);
+        /* Status 0 only means transmitted; BLE_HS_EDONE is the confirmation. */
+        if (!event->notify_tx.indication || event->notify_tx.attr_handle != status_handle ||
+            event->notify_tx.status == 0) {
+            break;
+        }
+        if (event->notify_tx.status == BLE_HS_EDONE) {
+            indication_finished(true);
+        } else {
+            indication_finished(false);
+            ESP_LOGW(TAG, "Status indication not confirmed: %d", event->notify_tx.status);
         }
         break;
     case BLE_GAP_EVENT_ADV_COMPLETE:
@@ -148,6 +167,7 @@ static void on_reset(int reason)
 {
     atomic_store(&subscription, 0);
     atomic_store(&connection, BLE_HS_CONN_HANDLE_NONE);
+    indication_finished(false);
     ESP_LOGE(TAG, "BLE host reset: %d", reason);
 }
 
@@ -234,10 +254,24 @@ bool module_ble_indicate(uint32_t expected, const char *json, size_t length)
         ESP_LOGE(TAG, "Cannot allocate BLE status buffer");
         return false;
     }
+    /* Set before sending: the confirmation can arrive on the host task first. */
+    bool was_awaiting = atomic_exchange(&awaiting_confirmation, true);
     int rc = ble_gatts_indicate_custom(conn_handle, status_handle, data);
     if (rc != 0) {
+        atomic_store(&awaiting_confirmation, was_awaiting);
         ESP_LOGW(TAG, "Cannot indicate module status: %d", rc);
         return false;
     }
+    atomic_fetch_add(&indications_sent, 1);
     return true;
+}
+
+module_ble_delivery_t module_ble_delivery(void)
+{
+    return (module_ble_delivery_t) {
+        .sent = atomic_load(&indications_sent),
+        .confirmed = atomic_load(&indications_confirmed),
+        .failed = atomic_load(&indications_failed),
+        .awaiting = atomic_load(&awaiting_confirmation),
+    };
 }
