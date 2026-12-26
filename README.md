@@ -1,4 +1,17 @@
-# controllers
+<div style="display:flex; justify-content: space-around;">
+<img src="./assets/logo.png" style="width: 200px;"></img>
+<div>
+<h1>Starbarks coffee</h1>
+<p>Smart coffee capsules dispense project for CSLAB by:</p>
+<ul>
+<li> <a href="https://github.com/sphinx-no1">Gabriel Rocha</a> 1260460
+<li> <a href="https://github.com/ptrkeys">Pedro Chaves</a> 1161187
+<li> <a href="https://github.com/Sagiri719">Tiago Barros</a> 1231108
+</ul>
+</div>
+</div>
+
+<hr>
 
 Firmware for the Smart Coffee Capsules Dispenser. Two independent ESP-IDF projects, both running FreeRTOS:
 
@@ -58,14 +71,16 @@ physical servo and report a real dispensing event**.
 
 ## Display screens
 
-Enable **Enable ILI9488 SPI state display** in `idf.py menuconfig`. The 320x480
-display uses SPI2: SCLK 12, MOSI 11, DC 9, CS 10 and reset 8.
+Enable **Enable ILI9488 SPI state display** in `idf.py menuconfig`. The display
+runs in landscape (480x320), using SPI2: SCLK 12, MOSI 11, DC 9, CS 10 and reset 8.
 
 Layouts are LVGL Pro XML in [`main-controller/main/drivers/display/ui/`](main-controller/main/drivers/display/ui/).
+They use the images in [`assets/`](assets/) and embedded Nunito Sans font.
 
 To edit/export, open the UI project in LVGL Pro Editor, or use its CLI:
 
 ```sh
+python3 tools/prepare_display_assets.py # Requires Pillow
 npx -y -p node@24 -p @lvgl/lvglpro lvglpro login
 npx -y -p node@24 -p @lvgl/lvglpro lvglpro validate main-controller/main/drivers/display/ui
 npx -y -p node@24 -p @lvgl/lvglpro lvglpro generate main-controller/main/drivers/display/ui

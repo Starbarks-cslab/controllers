@@ -30,7 +30,8 @@ bool user_auth_valid_card_identifier(const char *card_identifier)
     return length < USER_AUTH_CARD_IDENTIFIER_SIZE && card_identifier[length - 1] != ' ';
 }
 
-esp_err_t user_auth_set_session(const char *card_identifier, const char *name, int64_t remaining_capsules)
+esp_err_t user_auth_set_session(const char *card_identifier, const char *name, int64_t remaining_capsules,
+                                bool is_admin)
 {
     if (!user_auth_valid_card_identifier(card_identifier) || !name || !*name ||
         strlen(name) >= USER_AUTH_NAME_SIZE || remaining_capsules < 0) {
@@ -43,6 +44,7 @@ esp_err_t user_auth_set_session(const char *card_identifier, const char *name, i
     memcpy(current.card_identifier, card_identifier, strlen(card_identifier) + 1);
     memcpy(current.name, name, strlen(name) + 1);
     current.remaining_capsules = remaining_capsules;
+    current.is_admin = is_admin;
     portEXIT_CRITICAL(&auth_lock);
     return ESP_OK;
 }

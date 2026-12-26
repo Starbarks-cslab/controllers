@@ -10,9 +10,9 @@
 #include "lvgl.h"
 
 #define LCD_HOST SPI2_HOST
-#define LCD_WIDTH 320
-#define LCD_HEIGHT 480
-#define LCD_BUFFER_PIXELS (LCD_WIDTH * 20)
+#define LCD_WIDTH 480
+#define LCD_HEIGHT 320
+#define LCD_BUFFER_PIXELS (LCD_WIDTH * 12)
 
 esp_err_t display_init(void)
 {
@@ -66,6 +66,7 @@ esp_err_t display_init(void)
         .double_buffer = false,
         .hres = LCD_WIDTH,
         .vres = LCD_HEIGHT,
+        .rotation = { .swap_xy = true, .mirror_x = true, .mirror_y = false },
         .color_format = LV_COLOR_FORMAT_RGB565,
         .flags = { .buff_dma = true },
     };

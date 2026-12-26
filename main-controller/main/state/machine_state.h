@@ -26,7 +26,18 @@ typedef enum {
     MACHINE_PHASE_LOADING,
     MACHINE_PHASE_SELECTION,
     MACHINE_PHASE_DISPENSING,
+    MACHINE_PHASE_ADMIN_MENU,
+    MACHINE_PHASE_REFILL,
+    MACHINE_PHASE_DIAGNOSIS,
+    MACHINE_PHASE_CHECKING_BUDGET,
 } machine_phase_t;
+
+typedef enum {
+    MACHINE_ADMIN_CAPSULES,
+    MACHINE_ADMIN_REFILL,
+    MACHINE_ADMIN_DIAGNOSIS,
+    MACHINE_ADMIN_OPTION_COUNT,
+} machine_admin_option_t;
 
 typedef struct {
     machine_state_t state;

@@ -1,6 +1,6 @@
 <screen>
-    <view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center">
+    <view width="480" height="320" scrollbar_mode="off" style_bg_color="0x073e2d">
         <style name="screen_style"/>
-        <lv_label text="Booting"/>
+        <lv_image src="logo_boot" align="center"/>
     </view>
 </screen>

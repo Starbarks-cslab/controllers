@@ -1,6 +1,7 @@
 #include "mqtt/mqtt.h"
 
 #include <stdio.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -16,6 +17,12 @@ static const char *MODULE_STATUS_TOPIC_FORMAT = "capsule-dispenser/v1/%s/modules
 static const char *EVENT_TOPIC_FORMAT = "capsule-dispenser/v1/%s/events";
 static esp_mqtt_client_handle_t client;
 static char client_id[40];
+static atomic_bool connected;
+
+bool mqtt_is_connected(void)
+{
+    return atomic_load(&connected);
+}
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
                                int32_t event_id, void *event_data)
@@ -26,9 +33,11 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
 
     switch ((esp_mqtt_event_id_t)event_id) {
     case MQTT_EVENT_CONNECTED:
+        atomic_store(&connected, true);
         ESP_LOGI(TAG, "Connected to broker");
         break;
     case MQTT_EVENT_DISCONNECTED:
+        atomic_store(&connected, false);
         ESP_LOGW(TAG, "Disconnected from broker; reconnecting");
         break;
     case MQTT_EVENT_ERROR:

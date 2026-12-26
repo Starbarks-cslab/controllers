@@ -41,13 +41,15 @@ lv_obj_t * booting_create(void)
     if (controller_ui_check_target(CONTROLLER_UI_TARGET_ALL)) {
         lv_obj_t * lv_obj_0 = lv_obj_create(NULL);
         lv_obj_set_name_static(lv_obj_0, "booting_#");
-        lv_obj_set_flex_flow(lv_obj_0, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_flex_main_place(lv_obj_0, LV_FLEX_ALIGN_CENTER, 0);
-        lv_obj_set_style_flex_cross_place(lv_obj_0, LV_FLEX_ALIGN_CENTER, 0);
+        lv_obj_set_width(lv_obj_0, 480);
+        lv_obj_set_height(lv_obj_0, 320);
+        lv_obj_set_scrollbar_mode(lv_obj_0, LV_SCROLLBAR_MODE_OFF);
+        lv_obj_set_style_bg_color(lv_obj_0, lv_color_hex(0x073e2d), 0);
 
         lv_obj_add_style(lv_obj_0, &screen_style, 0);
-        lv_obj_t * lv_label_0 = lv_label_create(lv_obj_0);
-        lv_label_set_text(lv_label_0, "Booting");
+        lv_obj_t * lv_image_0 = lv_image_create(lv_obj_0);
+        lv_image_set_src(lv_image_0, logo_boot);
+        lv_obj_set_align(lv_image_0, LV_ALIGN_CENTER);
 
         the_root = lv_obj_0;
     }

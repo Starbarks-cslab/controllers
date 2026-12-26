@@ -1,7 +1,36 @@
 <screen>
-    <view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center">
+    <view width="480" height="320" scrollbar_mode="off">
         <style name="screen_style"/>
-        <lv_label text="Dispensing"><style name="title_style"/></lv_label>
-        <lv_label name="message" text="" width="100%" long_mode="wrap" style_text_align="center"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_obj x="355" y="14" width="103" height="24">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_obj x="10" y="10" width="5" height="5" style_radius="5" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+                <lv_label text="DISPENSING" x="21" y="3"/>
+            </lv_obj>
+        </lv_obj>
+        <lv_label text="Preparing your capsule" x="22" y="65" style_text_font="heading_font"/>
+        <lv_label text="Checking Balance" x="22" y="89"/>
+        <lv_label name="balance_status" text="IN PROGRESS" align="top_right" x="-22" y="95" style_text_font="caption_font" style_text_color="0x238a53"/>
+        <lv_bar name="balance_progress" x="22" y="116" width="436" height="8" value="100">
+            <style name="progress_track"/><style name="progress_active" selector="indicator"/>
+        </lv_bar>
+        <lv_label text="Dispensing Capsule" x="22" y="137"/>
+        <lv_label name="dispense_status" text="WAITING" align="top_right" x="-22" y="143" style_text_font="caption_font" style_text_color="0x50675b"/>
+        <lv_bar name="dispense_progress" x="22" y="164" width="436" height="8" value="0">
+            <style name="progress_track"/><style name="progress_active" selector="indicator"/>
+        </lv_bar>
+        <lv_label text="Validating" x="22" y="185"/>
+        <lv_label name="validation_status" text="WAITING" align="top_right" x="-22" y="191" style_text_font="caption_font" style_text_color="0x50675b"/>
+        <lv_bar name="validation_progress" x="22" y="212" width="436" height="8" value="0">
+            <style name="progress_track"/><style name="progress_active" selector="indicator"/>
+        </lv_bar>
+        <lv_label name="message" text="Please wait while we check your balance." x="22" y="235" width="436" height="28" long_mode="wrap"><style name="body_style"/></lv_label>
+        <lv_obj x="0" y="266" width="480" height="54">
+            <style name="panel_style"/><style name="footer_style"/>
+            <lv_label name="dispense_capsule" text="Bay A &#x2022; 1 capsule" x="22" y="18" width="290" height="20" long_mode="dots"/>
+            <lv_label name="footer_unit" text="UNIT 01" align="top_right" x="-22" y="18" width="120" height="20" long_mode="dots" style_text_align="right"/>
+        </lv_obj>
     </view>
 </screen>

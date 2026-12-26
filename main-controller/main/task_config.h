@@ -37,6 +37,7 @@
 #define STATUS_LOGGING_STACK        4096
 #define STATUS_LOGGING_CORE         1
 #define STATUS_LOGGING_PERIOD_MS    1000
+#define DISPLAY_UPDATE_PERIOD_MS    100
 
 /* S3-06 Built-In Self-Tests (periodic) */
 #define SELF_TEST_PRIORITY          2

@@ -29,7 +29,7 @@ idf_component_register(SRCS "main.c"
                             ${display_sources}
                             ${mock_input_sources}
                        INCLUDE_DIRS "." "drivers/include"
-                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_hw_support esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_lcd esp_netif esp_timer atanisoft__esp_lcd_ili9488 espressif__esp_lvgl_port lvgl__lvgl)
+                       PRIV_REQUIRES common bt mqtt espressif__cjson esp_app_format esp_hw_support esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_lcd esp_netif esp_timer atanisoft__esp_lcd_ili9488 espressif__esp_lvgl_port lvgl__lvgl)
 
 if(CONFIG_MACHINE_ILI9488_DISPLAY)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE LV_LVGL_H_INCLUDE_SIMPLE)

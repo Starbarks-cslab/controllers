@@ -1,6 +1,51 @@
 <globals>
+    <fonts>
+        <bin name="caption_font" src_path="fonts/NunitoSans-Bold.ttf" size="10" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="label_font" src_path="fonts/NunitoSans-Bold.ttf" size="12" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="body_font" src_path="fonts/NunitoSans-Medium.ttf" size="14" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="name_font" src_path="fonts/NunitoSans-Bold.ttf" size="14" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="section_font" src_path="fonts/NunitoSans-ExtraBold.ttf" size="17" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="heading_font" src_path="fonts/NunitoSans-ExtraBold.ttf" size="22" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+        <bin name="title_font" src_path="fonts/NunitoSans-ExtraBold.ttf" size="30" bpp="4" as_file="false" range="0x20-0x7e,0xa0-0x17f" symbols="&#x2014;&#x2022;"/>
+    </fonts>
+    <images>
+        <data name="logo_boot" src_path="images/logo_boot.png" color_format="rgb565"/>
+        <data name="logo_header" src_path="images/logo_header.png" color_format="rgb565"/>
+        <convert src="images/source/icons/badge.png" dest="images/badge.png" width="38" color_format="argb8888"/>
+        <data name="badge_icon" src_path="images/badge.png" color_format="argb8888"/>
+        <convert src="images/source/icons/warn.png" dest="images/warn.png" width="38" color_format="argb8888"/>
+        <data name="warn_icon" src_path="images/warn.png" color_format="argb8888"/>
+        <convert src="images/source/icons/load.png" dest="images/load.png" width="38" color_format="argb8888"/>
+        <data name="load_icon" src_path="images/load.png" color_format="argb8888"/>
+        <convert src="images/source/icons/cross.png" dest="images/cross.png" width="26" color_format="argb8888"/>
+        <data name="cross_icon" src_path="images/cross.png" color_format="argb8888"/>
+        <convert src="images/source/icons/capsule.png" dest="images/capsule.png" width="44" color_format="argb8888"/>
+        <data name="capsule_icon" src_path="images/capsule.png" color_format="argb8888"/>
+        <convert src="images/source/icons/capsule_blue.png" dest="images/capsule_small.png" width="35" color_format="argb8888"/>
+        <data name="capsule_small_icon" src_path="images/capsule_small.png" color_format="argb8888"/>
+        <convert src="images/source/icons/user.svg" dest="images/user.png" color_format="argb8888"/>
+        <data name="user_icon" src_path="images/user.png" color_format="argb8888"/>
+        <convert src="images/source/cards/selected.svg" dest="images/card_selected.png" color_format="rgb565"/>
+        <data name="selected_card_image" src_path="images/card_selected.png" color_format="rgb565"/>
+        <convert src="images/source/cards/available.svg" dest="images/card_available.png" color_format="argb8888"/>
+        <data name="available_card" src_path="images/card_available.png" color_format="argb8888"/>
+        <convert src="images/source/cards/unavailable.svg" dest="images/card_unavailable.png" color_format="argb8888"/>
+        <data name="unavailable_card" src_path="images/card_unavailable.png" color_format="argb8888"/>
+        <convert src="images/source/cards/unavailable_selected.svg" dest="images/card_unavailable_selected.png" color_format="rgb565"/>
+        <data name="unavailable_selected_card" src_path="images/card_unavailable_selected.png" color_format="rgb565"/>
+    </images>
     <styles>
-        <style name="screen_style" bg_color="0x101820" text_color="0xf2f5f7" pad_all="16" pad_row="16"/>
-        <style name="title_style" text_color="0x73daca"/>
+        <style name="screen_style" bg_color="0xf7f1de" bg_opa="255" text_color="0x073e2d" text_font="body_font" pad_all="0" border_width="0" radius="0"/>
+        <style name="panel_style" pad_all="0" border_width="0" radius="0" bg_opa="0"/>
+        <style name="header_style" bg_color="0x073e2d" bg_opa="255" text_color="0xf7f1de"/>
+        <style name="pill_style" bg_color="0x245741" bg_opa="255" radius="24" text_font="label_font" text_color="0xf7f1de"/>
+        <style name="eyebrow_style" text_color="0x50675b" text_font="label_font"/>
+        <style name="title_style" text_color="0x073e2d" text_font="title_font"/>
+        <style name="section_style" text_color="0x073e2d" text_font="section_font"/>
+        <style name="body_style" text_color="0x50675b" text_font="body_font"/>
+        <style name="icon_tile_style" bg_color="0xd5e6cf" bg_opa="255" border_color="0xddbe65" border_width="2" radius="22"/>
+        <style name="footer_style" bg_opa="0" border_side="top" border_width="1" border_color="0xbdceba" text_color="0x50675b" text_font="label_font"/>
+        <style name="progress_track" bg_color="0xd8e0cf" bg_opa="255" border_width="0" radius="4" pad_all="0"/>
+        <style name="progress_active" bg_color="0x238a53" bg_opa="255" radius="4"/>
     </styles>
 </globals>

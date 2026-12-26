@@ -345,7 +345,7 @@ class LocalTest:
             "CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE": "n",
             "CONFIG_PARTITION_TABLE_CUSTOM": "y",
             "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME": json.dumps(
-                str(CONTROLLERS / "tools" / "local_test_partitions.csv")),
+                str(CONTROLLERS / "main-controller" / "partitions.csv")),
             "CONFIG_ESP_CONSOLE_UART_DEFAULT": "n",
             "CONFIG_ESP_CONSOLE_UART_CUSTOM": "n",
             "CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG": "y",
