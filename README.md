@@ -1,15 +1,17 @@
-<div style="display:flex; justify-content: space-around;">
-<img src="./assets/logo.png" style="width: 200px;"></img>
-<div>
+<table>
+<tr>
+<td><img src="./assets/logo.png" width="200" alt="Starbarks coffee logo"></td>
+<td>
 <h1>Starbarks coffee</h1>
 <p>Smart coffee capsules dispense project for CSLAB by:</p>
 <ul>
-<li> <a href="https://github.com/sphinx-no1">Gabriel Rocha</a> 1260460
-<li> <a href="https://github.com/ptrkeys">Pedro Chaves</a> 1161187
-<li> <a href="https://github.com/Sagiri719">Tiago Barros</a> 1231108
+<li><a href="https://github.com/sphinx-no1">Gabriel Rocha</a> 1260460</li>
+<li><a href="https://github.com/ptrkeys">Pedro Chaves</a> 1161187</li>
+<li><a href="https://github.com/Sagiri719">Tiago Barros</a> 1231108</li>
 </ul>
-</div>
-</div>
+</td>
+</tr>
+</table>
 
 <hr>
 
