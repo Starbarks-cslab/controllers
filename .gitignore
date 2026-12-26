@@ -3,12 +3,14 @@ build/
 build-analysis/
 build-analysis-serial/
 build-display/
+build-local-test/
 **/analysis/captures/
 build-comm-test/
 sdkconfig
 sdkconfig.old
 managed_components/
 dependencies.lock
+__pycache__/
 
 **/eim_config.toml
 

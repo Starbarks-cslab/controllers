@@ -1,0 +1,12 @@
+list(
+  APPEND
+  LV_EDITOR_PROJECT_SOURCES
+  ${CMAKE_CURRENT_LIST_DIR}/controller_ui_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/controller_ui.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/booting_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/capsule_select_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/dispensing_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/loading_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/maintenance_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/sign_in_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/system_fault_gen.c)

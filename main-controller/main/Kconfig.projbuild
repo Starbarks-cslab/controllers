@@ -35,6 +35,7 @@ menu "Main controller development"
 
 config MACHINE_ILI9488_DISPLAY
     bool "Enable ILI9488 SPI state display"
+    select LV_USE_OBJ_NAME
     default n
 
 config MACHINE_MOCK_INPUT
