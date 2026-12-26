@@ -72,16 +72,6 @@ npx -y -p node@24 -p @lvgl/lvglpro lvglpro generate main-controller/main/drivers
 make -C main-controller build
 ```
 
-## BLE dispensing
-
-After checking the session, budget and stock, the S3 sends one `dispense`
-write to a fresh, idle [C3 module](module-controller/README.md#ble).
-The receiver handles indications independently of the user input task.
-The S3 waits up to 12 seconds for a matching result on the same BLE link.
-Only verified success triggers a server event. A rejection, failed verification,
-disconnect or timeout ends the session without automatic retry. An unknown
-outcome is not proof that the capsule stayed in the dispenser.
-
 ## Scheduling analysis
 
 The main controller has an optional [SystemView analysis workflow](main-controller/analysis/README.md).
