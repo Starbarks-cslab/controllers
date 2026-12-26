@@ -40,8 +40,9 @@ void status_logging_task(void *arg)
         const user_auth_snapshot_t auth = user_auth_get();
         const char *detail = machine.reason[0] ? machine.reason : machine.message;
         char selection[160] = "";
+        const machine_snapshot_t *identity = NULL;
         if (machine.phase == MACHINE_PHASE_SELECTION) {
-            const machine_snapshot_t *identity = machine_identity_acquire();
+            identity = machine_identity_acquire();
             if (identity && machine.selected_index >= 0 &&
                 (size_t)machine.selected_index < identity->module_count) {
                 const machine_module_t *module = &identity->modules[machine.selected_index];
@@ -52,13 +53,13 @@ void status_logging_task(void *arg)
             } else {
                 snprintf(selection, sizeof(selection), "Selection is no longer available");
             }
-            machine_identity_release();
         }
 #if CONFIG_MACHINE_ILI9488_DISPLAY
         if (display_err == ESP_OK) {
-            display_update(&machine, selection);
+            display_update(&machine, &auth, identity);
         }
 #endif
+        if (machine.phase == MACHINE_PHASE_SELECTION) machine_identity_release();
         ESP_LOGI(TAG, "machine=%s phase=%s user=%s budget=%" PRId64 " selected=%d msg=\"%s\" selection=\"%s\"",
                  machine_state_name(machine.state), machine_phase_name(machine.phase),
                  auth.card_identifier[0] ? "yes" : "no", auth.remaining_capsules,

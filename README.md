@@ -35,12 +35,42 @@ In the main controller's `idf.py menuconfig`, enable Allow HTTP for local develo
 
 With the server running at `127.0.0.1:18080` and the ESP on the same Wi-Fi, run `make relay ESP_IP=<ESP-IP>`.
 
+## Complete local test stack
+
+From this directory on Linux or WSL:
+
+```sh
+make local-test
+# Defaults: MAIN_PORT=COM5 MODULE_PORT=COM9
+make local-test MAIN_PORT=/dev/ttyACM0 MODULE_PORT=/dev/ttyACM1
+# Overrides when automatic discovery is ambiguous:
+make local-test HOST_IP=10.159.99.85 ESP_IP=<main-controller-IP>
+# Print the steps without starting services, building or flashing:
+make local-test-plan
+```
+
 ## Serial mock input
 
 For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
 Run `python3 tools/mockgui/mockgui.py` to emulate the card and buttons.
 Only the input is simulated: confirming a valid selection **can move the
 physical servo and report a real dispensing event**.
+
+## Display screens
+
+Enable **Enable ILI9488 SPI state display** in `idf.py menuconfig`. The 320x480
+display uses SPI2: SCLK 12, MOSI 11, DC 9, CS 10 and reset 8.
+
+Layouts are LVGL Pro XML in [`main-controller/main/drivers/display/ui/`](main-controller/main/drivers/display/ui/).
+
+To edit/export, open the UI project in LVGL Pro Editor, or use its CLI:
+
+```sh
+npx -y -p node@24 -p @lvgl/lvglpro lvglpro login
+npx -y -p node@24 -p @lvgl/lvglpro lvglpro validate main-controller/main/drivers/display/ui
+npx -y -p node@24 -p @lvgl/lvglpro lvglpro generate main-controller/main/drivers/display/ui
+make -C main-controller build
+```
 
 ## BLE dispensing
 

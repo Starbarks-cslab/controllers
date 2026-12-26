@@ -1,0 +1,6 @@
+<screen>
+    <view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center">
+        <style name="screen_style"/>
+        <lv_label text="Booting"/>
+    </view>
+</screen>

@@ -1,0 +1,7 @@
+<screen>
+    <view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center">
+        <style name="screen_style"/>
+        <lv_label text="Maintenance"><style name="title_style"/></lv_label>
+        <lv_label name="message" text="" width="100%" long_mode="wrap" style_text_align="center"/>
+    </view>
+</screen>

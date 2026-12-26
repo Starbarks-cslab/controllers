@@ -447,3 +447,31 @@ esp_err_t api_authenticate_card(const api_client_config_t *config, const char *c
     cJSON_Delete(response);
     return err;
 }
+
+esp_err_t api_get_user_name(const api_client_config_t *config, const char *card_identifier,
+                            char *name, size_t size, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    if (!valid_config(config) || !user_auth_valid_card_identifier(card_identifier) || !name || size == 0) {
+        ESP_LOGE(TAG, "Invalid profile request");
+        return ESP_ERR_INVALID_ARG;
+    }
+    name[0] = '\0';
+    cJSON *response = NULL;
+    esp_err_t err = request_json(config, "/api/v1/users/me", "X-Card-Identifier",
+                                 card_identifier, NULL, &response, http_status);
+    if (err == ESP_OK) {
+        const cJSON *user_name = cJSON_GetObjectItemCaseSensitive(response, "name");
+        const cJSON *card = cJSON_GetObjectItemCaseSensitive(response, "cardIdentifier");
+        if (!cJSON_IsObject(response) || !cJSON_IsString(user_name) || !*user_name->valuestring ||
+            strlen(user_name->valuestring) >= size || !cJSON_IsString(card) ||
+            strcmp(card->valuestring, card_identifier) != 0) {
+            ESP_LOGE(TAG, "Invalid user profile response");
+            err = ESP_ERR_INVALID_RESPONSE;
+        } else {
+            memcpy(name, user_name->valuestring, strlen(user_name->valuestring) + 1);
+        }
+    }
+    cJSON_Delete(response);
+    return err;
+}

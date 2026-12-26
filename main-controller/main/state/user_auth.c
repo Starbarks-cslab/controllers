@@ -30,16 +30,18 @@ bool user_auth_valid_card_identifier(const char *card_identifier)
     return length < USER_AUTH_CARD_IDENTIFIER_SIZE && card_identifier[length - 1] != ' ';
 }
 
-esp_err_t user_auth_set_session(const char *card_identifier, int64_t remaining_capsules)
+esp_err_t user_auth_set_session(const char *card_identifier, const char *name, int64_t remaining_capsules)
 {
-    if (!user_auth_valid_card_identifier(card_identifier) || remaining_capsules < 0) {
-        ESP_LOGE(TAG, "Invalid card identifier or budget");
+    if (!user_auth_valid_card_identifier(card_identifier) || !name || !*name ||
+        strlen(name) >= USER_AUTH_NAME_SIZE || remaining_capsules < 0) {
+        ESP_LOGE(TAG, "Invalid card identifier, name or budget");
         return ESP_ERR_INVALID_ARG;
     }
 
     portENTER_CRITICAL(&auth_lock);
     memset(&current, 0, sizeof(current));
     memcpy(current.card_identifier, card_identifier, strlen(card_identifier) + 1);
+    memcpy(current.name, name, strlen(name) + 1);
     current.remaining_capsules = remaining_capsules;
     portEXIT_CRITICAL(&auth_lock);
     return ESP_OK;

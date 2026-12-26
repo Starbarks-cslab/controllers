@@ -28,6 +28,8 @@ esp_err_t api_post_module_status(const api_client_config_t *config, const module
 esp_err_t api_post_operation_event(const api_client_config_t *config, const char *json, int *http_status);
 
 esp_err_t api_get_flavors(const api_client_config_t *config, cJSON **response, int *http_status);
+esp_err_t api_get_user_name(const api_client_config_t *config, const char *card_identifier,
+                            char *name, size_t size, int *http_status);
 esp_err_t api_check_health(const api_client_config_t *config, int *http_status);
 esp_err_t api_authenticate_card(const api_client_config_t *config, const char *card_identifier,
                                 int64_t *remaining_capsules, int *http_status);

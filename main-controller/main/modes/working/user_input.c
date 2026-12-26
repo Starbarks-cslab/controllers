@@ -98,6 +98,14 @@ static void login(const char *card_identifier)
         return;
     }
 
+    char name[USER_AUTH_NAME_SIZE];
+    machine_state_set_phase(MACHINE_PHASE_LOADING, "Loading user profile");
+    err = get_user_name(card_identifier, name, sizeof(name), &status);
+    if (err != ESP_OK) {
+        fail("User profile unavailable", err, status);
+        return;
+    }
+
     machine_state_set_phase(MACHINE_PHASE_LOADING, "Loading modules");
     status = 0;
     err = machine_identity_refresh(&status);
@@ -117,7 +125,7 @@ static void login(const char *card_identifier)
         fail_with_message(message);
         return;
     }
-    err = user_auth_set_session(card_identifier, remaining_capsules);
+    err = user_auth_set_session(card_identifier, name, remaining_capsules);
     if (err != ESP_OK) {
         fail("Could not establish user session", err, 0);
         return;

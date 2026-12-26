@@ -38,7 +38,16 @@ esp_err_t service_init(void)
 {
     if (request_lock != NULL) return ESP_ERR_INVALID_STATE;
     request_lock = xSemaphoreCreateMutex();
-    return request_lock ? ESP_OK : ESP_ERR_NO_MEM;
+    if (request_lock == NULL) return ESP_ERR_NO_MEM;
+#ifdef CONFIG_MACHINE_REVERSE_TEST_TUNNEL
+    esp_err_t err = reverse_test_tunnel_init();
+    if (err != ESP_OK) {
+        vSemaphoreDelete(request_lock);
+        request_lock = NULL;
+        return err;
+    }
+#endif
+    return ESP_OK;
 }
 
 const char *service_device_id(void)
@@ -92,6 +101,19 @@ esp_err_t get_machine_snapshot(machine_snapshot_t **snapshot, int *http_status)
         ESP_LOGE(TAG, "Machine configuration has the wrong device ID");
         machine_snapshot_delete(result);
         return ESP_ERR_INVALID_RESPONSE;
+    }
+    cJSON *flavors = NULL;
+    err = begin_request();
+    if (err == ESP_OK) {
+        err = api_get_flavors(&api_config, &flavors, http_status);
+        end_request();
+    }
+    if (err == ESP_OK) err = machine_snapshot_set_flavors(result, flavors);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Cannot load capsule names: %s", esp_err_to_name(err));
+        cJSON_Delete(flavors);
+        machine_snapshot_delete(result);
+        return err;
     }
     *snapshot = result;
     return ESP_OK;
@@ -256,6 +278,16 @@ esp_err_t check_server_health(int *http_status)
     esp_err_t err = begin_request();
     if (err != ESP_OK) return err;
     err = api_check_health(&api_config, http_status);
+    end_request();
+    return err;
+}
+
+esp_err_t get_user_name(const char *card_identifier, char *name, size_t size, int *http_status)
+{
+    if (http_status) *http_status = 0;
+    esp_err_t err = begin_request();
+    if (err != ESP_OK) return err;
+    err = api_get_user_name(&api_config, card_identifier, name, size, http_status);
     end_request();
     return err;
 }

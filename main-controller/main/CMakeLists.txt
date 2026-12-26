@@ -5,7 +5,9 @@ endif()
 
 set(display_sources)
 if(CONFIG_MACHINE_ILI9488_DISPLAY)
-    list(APPEND display_sources "drivers/display/display.c")
+    include("drivers/display/ui/file_list_gen.cmake")
+    list(APPEND display_sources "drivers/display/display.c" "drivers/display/display_ui.c")
+    list(APPEND display_sources ${LV_EDITOR_PROJECT_SOURCES})
 endif()
 
 idf_component_register(SRCS "main.c"
@@ -28,3 +30,7 @@ idf_component_register(SRCS "main.c"
                             ${mock_input_sources}
                        INCLUDE_DIRS "." "drivers/include"
                        PRIV_REQUIRES common bt mqtt espressif__cjson esp_hw_support esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_lcd esp_netif esp_timer atanisoft__esp_lcd_ili9488 espressif__esp_lvgl_port lvgl__lvgl)
+
+if(CONFIG_MACHINE_ILI9488_DISPLAY)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LV_LVGL_H_INCLUDE_SIMPLE)
+endif()

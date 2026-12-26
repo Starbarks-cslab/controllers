@@ -1,5 +1,6 @@
 #include "display.h"
 
+#include "display_ui.h"
 #include "driver/spi_master.h"
 #include "esp_lcd_ili9488.h"
 #include "esp_lcd_panel_io.h"
@@ -12,11 +13,6 @@
 #define LCD_WIDTH 320
 #define LCD_HEIGHT 480
 #define LCD_BUFFER_PIXELS (LCD_WIDTH * 20)
-
-static lv_obj_t *state_label;
-static lv_obj_t *phase_label;
-static lv_obj_t *detail_label;
-static lv_obj_t *selection_label;
 
 esp_err_t display_init(void)
 {
@@ -84,19 +80,7 @@ esp_err_t display_init(void)
         err = ESP_FAIL;
         goto fail;
     }
-    lv_obj_t *screen = lv_display_get_screen_active(display);
-    state_label = lv_label_create(screen);
-    phase_label = lv_label_create(screen);
-    detail_label = lv_label_create(screen);
-    selection_label = lv_label_create(screen);
-    lv_obj_align(state_label, LV_ALIGN_TOP_LEFT, 16, 24);
-    lv_obj_align(phase_label, LV_ALIGN_TOP_LEFT, 16, 56);
-    lv_obj_set_width(detail_label, LCD_WIDTH - 32);
-    lv_label_set_long_mode(detail_label, LV_LABEL_LONG_WRAP);
-    lv_obj_align(detail_label, LV_ALIGN_TOP_LEFT, 16, 88);
-    lv_obj_set_width(selection_label, LCD_WIDTH - 32);
-    lv_label_set_long_mode(selection_label, LV_LABEL_LONG_WRAP);
-    lv_obj_align(selection_label, LV_ALIGN_TOP_LEFT, 16, 176);
+    display_ui_init();
     lvgl_port_unlock();
     return ESP_OK;
 
@@ -108,15 +92,13 @@ fail:
     return err;
 }
 
-void display_update(const machine_state_snapshot_t *machine, const char *selection)
+void display_update(const machine_state_snapshot_t *machine, const user_auth_snapshot_t *auth,
+                    const machine_snapshot_t *identity)
 {
     if (!lvgl_port_lock(0)) {
         ESP_LOGE("display", "Could not lock display");
         return;
     }
-    lv_label_set_text_fmt(state_label, "State: %s", machine_state_name(machine->state));
-    lv_label_set_text_fmt(phase_label, "Phase: %s", machine_phase_name(machine->phase));
-    lv_label_set_text(detail_label, machine->reason[0] ? machine->reason : machine->message);
-    lv_label_set_text(selection_label, selection);
+    display_ui_update(machine, auth, identity);
     lvgl_port_unlock();
 }

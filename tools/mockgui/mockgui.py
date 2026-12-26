@@ -1,5 +1,6 @@
 """Control the main controller's development serial input."""
 
+import argparse
 import codecs
 import re
 import tkinter as tk
@@ -209,8 +210,23 @@ class MockGui:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", help="Initially selected serial port")
+    parser.add_argument("--connect", action="store_true", help="Connect at startup")
+    args = parser.parse_args()
+    if args.connect and not args.port:
+        parser.error("--connect requires --port")
     root = tk.Tk()
-    MockGui(root)
+    gui = MockGui(root)
+    if args.port:
+        gui.port.set(args.port)
+    if args.connect:
+        gui.toggle_connection()
+        if gui.connection is None:
+            message = gui.status.get()
+            root.destroy()
+            raise RuntimeError(message)
+        print(f"MockGUI ready on {args.port}", flush=True)
     root.mainloop()
 
 

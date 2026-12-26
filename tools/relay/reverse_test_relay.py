@@ -2,19 +2,34 @@
 """Relay ESP HTTP requests to the server on this computer."""
 
 import argparse
+from datetime import datetime, timezone
 import ipaddress
+import json
 import select
 import socket
 import sys
 import time
+import urllib.error
+import urllib.request
+
+
+REQUEST_TIMEOUT = 12
+
+
+def trace(message: str) -> None:
+    print(f"{datetime.now(timezone.utc).isoformat(timespec='milliseconds')} {message}", flush=True)
 
 
 def relay_streams(relay: socket.socket, upstream: socket.socket, first: bytes) -> int:
+    started = time.monotonic()
     upstream.sendall(first)
+    trace(f"First {len(first)} request bytes sent to server in {(time.monotonic() - started) * 1000:.0f} ms")
     status_line = b""
     status_code = None
     while True:
-        readable, _, _ = select.select([relay, upstream], [], [])
+        readable, _, _ = select.select([relay, upstream], [], [], REQUEST_TIMEOUT)
+        if not readable:
+            raise TimeoutError("No tunnel traffic before the request deadline")
         for source in readable:
             data = source.recv(4096)
             if not data:
@@ -23,6 +38,8 @@ def relay_streams(relay: socket.socket, upstream: socket.socket, first: bytes) -
                     return 1
                 print("Relay request closed.", flush=True)
                 return 0 if 200 <= status_code < 300 else 1
+            trace(f"{'ESP -> server' if source is relay else 'Server -> ESP'}: "
+                  f"{len(data)} bytes after {(time.monotonic() - started) * 1000:.0f} ms")
             if source is upstream and status_code is None:
                 status_line += data[:256 - len(status_line)]
                 if b"\r\n" in status_line:
@@ -45,6 +62,14 @@ def main() -> int:
                         help="ESP IPv4 address shown in its Wi-Fi log")
     args = parser.parse_args()
 
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:18080/health", timeout=5) as response:
+            if json.load(response).get("ready") is not True:
+                raise ValueError("Server health check is not ready")
+    except (OSError, ValueError, urllib.error.URLError) as exc:
+        print(f"Relay cannot reach the local server: {exc}", file=sys.stderr, flush=True)
+        return 1
+    print("Relay ready: local server health check passed.", flush=True)
     print("Waiting for ESP tunnel; leave this running for subsequent requests.", flush=True)
     deadline = time.monotonic() + 120
     while True:
@@ -60,15 +85,19 @@ def main() -> int:
         deadline = time.monotonic() + 120
         with relay:
             try:
-                relay.settimeout(12)
+                # The firmware keeps its listener open between HTTP requests.
+                relay.settimeout(None)
                 print("ESP connected; waiting for its request.", flush=True)
                 first = relay.recv(4096)
                 if not first:
                     print("ESP closed the tunnel without sending a request.", file=sys.stderr)
                     continue
-                relay.settimeout(None)
+                trace(f"Received first {len(first)} request bytes from ESP")
+                relay.settimeout(REQUEST_TIMEOUT)
+                connecting = time.monotonic()
                 with socket.create_connection(("127.0.0.1", 18080), timeout=5) as upstream:
-                    upstream.settimeout(None)
+                    trace(f"Server TCP connected in {(time.monotonic() - connecting) * 1000:.0f} ms")
+                    upstream.settimeout(REQUEST_TIMEOUT)
                     relay_streams(relay, upstream, first)
             except OSError as exc:
                 print(f"Relay request failed: {exc}", file=sys.stderr)
