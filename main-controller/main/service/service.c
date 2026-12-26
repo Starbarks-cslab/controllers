@@ -282,12 +282,13 @@ esp_err_t check_server_health(int *http_status)
     return err;
 }
 
-esp_err_t get_user_name(const char *card_identifier, char *name, size_t size, int *http_status)
+esp_err_t get_user_profile(const char *card_identifier, char *name, size_t size,
+                           bool *is_admin, int *http_status)
 {
     if (http_status) *http_status = 0;
     esp_err_t err = begin_request();
     if (err != ESP_OK) return err;
-    err = api_get_user_name(&api_config, card_identifier, name, size, http_status);
+    err = api_get_user_profile(&api_config, card_identifier, name, size, is_admin, http_status);
     end_request();
     return err;
 }

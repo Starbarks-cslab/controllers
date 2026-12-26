@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="110" viewBox="0 0 80 110">
+  <defs><clipPath id="card"><path d="M0 10L80 0V110L0 100Z"/></clipPath></defs>
+  <g clip-path="url(#card)">
+    <rect width="80" height="110" fill="#8dd7f0"/>
+    <path d="M0 20L80 5M0 31L80 17M0 43L80 30M0 54L80 43M0 65L80 56M0 77L80 70"
+          fill="none" stroke="#62b8d1" stroke-width="2.5"/>
+  </g>
+  <path d="M0 10L80 0V110L0 100Z" fill="none" stroke="#70b5c7"/>
+</svg>

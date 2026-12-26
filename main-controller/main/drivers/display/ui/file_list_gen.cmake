@@ -3,10 +3,33 @@ list(
   LV_EDITOR_PROJECT_SOURCES
   ${CMAKE_CURRENT_LIST_DIR}/controller_ui_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/controller_ui.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/body_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/caption_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/heading_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/label_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/name_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/section_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/fonts/title_font_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/available_card_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/badge_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/capsule_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/capsule_small_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/cross_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/load_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/logo_boot_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/logo_header_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/selected_card_image_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/unavailable_card_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/unavailable_selected_card_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/user_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/images/warn_icon_data.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/admin_menu_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/booting_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/capsule_select_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/diagnosis_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/dispensing_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/loading_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/maintenance_gen.c
+  ${CMAKE_CURRENT_LIST_DIR}/screens/refill_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/sign_in_gen.c
   ${CMAKE_CURRENT_LIST_DIR}/screens/system_fault_gen.c)

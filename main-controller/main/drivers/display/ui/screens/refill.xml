@@ -1,0 +1,24 @@
+<screen>
+    <view width="480" height="320" scrollbar_mode="off">
+        <style name="screen_style"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_obj x="359" y="14" width="99" height="24">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_label text="REFILL" align="center" style_text_font="caption_font"/>
+            </lv_obj>
+        </lv_obj>
+        <lv_obj x="22" y="111" width="76" height="76">
+            <style name="panel_style"/><style name="icon_tile_style"/>
+            <lv_image src="load_icon" align="center"/>
+        </lv_obj>
+        <lv_label text="REFILL CAPSULES" x="114" y="113"><style name="eyebrow_style"/></lv_label>
+        <lv_label text="Top is open" x="114" y="134"><style name="title_style"/></lv_label>
+        <lv_obj x="0" y="266" width="480" height="54">
+            <style name="panel_style"/><style name="footer_style"/>
+            <lv_label text="OK or Cancel: return to admin menu" x="22" y="18" style_text_font="caption_font"/>
+            <lv_label name="footer_unit" text="DISPENSER" align="top_right" x="-22" y="18" width="120" height="20" long_mode="dots" style_text_align="right"/>
+        </lv_obj>
+    </view>
+</screen>

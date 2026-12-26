@@ -1,7 +1,19 @@
 <screen>
-    <view flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center">
+    <view width="480" height="320" scrollbar_mode="off">
         <style name="screen_style"/>
-        <lv_label text="Maintenance"><style name="title_style"/></lv_label>
-        <lv_label name="message" text="" width="100%" long_mode="wrap" style_text_align="center"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_obj x="335" y="14" width="123" height="24">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_label text="MAINTENANCE" align="center"/>
+            </lv_obj>
+        </lv_obj>
+        <lv_obj x="22" y="121" width="76" height="76" style_bg_color="0x073e2d" style_bg_opa="255" style_radius="22" style_border_width="0" style_pad_all="0">
+            <lv_image src="warn_icon" align="center"/>
+        </lv_obj>
+        <lv_label text="OUT OF SERVICE" x="114" y="117"><style name="eyebrow_style"/></lv_label>
+        <lv_label text="Maintenance" x="114" y="138"><style name="title_style"/></lv_label>
+        <lv_label name="message" text="" x="114" y="182" width="344" height="85" long_mode="wrap"><style name="body_style"/></lv_label>
     </view>
 </screen>

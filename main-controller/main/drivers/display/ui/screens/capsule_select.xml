@@ -1,13 +1,48 @@
 <screen>
-    <view flex_flow="column">
+    <view width="480" height="320" scrollbar_mode="off">
         <style name="screen_style"/>
-        <lv_label name="user_name" text="" width="100%" long_mode="wrap"/>
-        <lv_label name="budget" text="" width="100%" long_mode="wrap"/>
-        <lv_label text="Selected capsule"><style name="title_style"/></lv_label>
-        <lv_label name="selected" text="" width="100%" long_mode="wrap"/>
-        <lv_label name="message" text="" width="100%" long_mode="wrap" style_text_color="0xffc878"/>
-        <lv_label text="Other capsules"><style name="title_style"/></lv_label>
-        <lv_obj name="alternatives" width="100%" flex_grow="1" flex_flow="column"
-                style_bg_opa="0" style_border_width="0" style_pad_all="0" style_pad_row="12"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_obj name="user_pill" x="250" y="13" width="71" height="26">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_image src="user_icon" x="11" y="5"/>
+                <lv_label name="user_name" text="Alex" x="32" y="3" width="35" height="22" long_mode="dots" style_text_font="name_font"/>
+            </lv_obj>
+            <lv_obj x="333" y="14" width="1" height="23" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+            <lv_label text="BUDGET LEFT" x="341" y="18" style_text_font="caption_font"/>
+            <lv_obj x="421" y="14" width="31" height="24" style_bg_color="0xf7f1de" style_bg_opa="255" style_radius="6">
+                <style name="panel_style"/>
+                <lv_label name="budget" text="10" width="27" long_mode="scroll_circular" style_text_align="center" align="center"><style name="section_style"/></lv_label>
+            </lv_obj>
+        </lv_obj>
+        <lv_label text="Choose a capsule" align="top_mid" y="63"><style name="section_style"/></lv_label>
+        <lv_image name="previous_card" src="available_card" x="104" y="108"/>
+        <lv_image name="previous_icon" src="capsule_small_icon" x="129" y="140"/>
+        <lv_image name="next_card" src="unavailable_card" x="296" y="108"/>
+        <lv_image name="next_icon" src="cross_icon" x="319" y="146"/>
+        <lv_image name="selected_card" src="selected_card_image" x="183" y="100"/>
+        <lv_image name="selected_icon" src="capsule_icon" x="216" y="134"/>
+        <lv_label name="previous_name" text="Bay B" x="86" y="220" width="96" height="25" long_mode="scroll_circular" style_text_align="center" style_text_font="name_font"/>
+        <lv_label name="selected" text="Bay A" x="183" y="219" width="113" height="26" long_mode="scroll_circular" style_text_align="center"><style name="section_style"/></lv_label>
+        <lv_label name="next_name" text="Bay C" x="301" y="220" width="96" height="25" long_mode="scroll_circular" style_text_align="center" style_text_font="name_font"/>
+        <lv_label name="message" text="" x="22" y="247" width="436" height="17" long_mode="dots" style_text_font="caption_font" style_text_align="center"/>
+        <lv_obj x="0" y="266" width="480" height="54" style_bg_color="0xedf0e3" style_bg_opa="255">
+            <style name="panel_style"/><style name="footer_style"/>
+            <lv_label text="STRENGTH" x="22" y="10" style_text_font="caption_font"/>
+            <lv_label text="&#x2014;" x="22" y="23"><style name="section_style"/></lv_label>
+            <lv_obj x="102" y="14" width="1" height="26" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+            <lv_label text="CAFFEINE" x="113" y="10" style_text_font="caption_font"/>
+            <lv_label text="&#x2014;" x="113" y="23"><style name="section_style"/></lv_label>
+            <lv_obj x="194" y="14" width="1" height="26" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+            <lv_label text="ROAST" x="205" y="10" style_text_font="caption_font"/>
+            <lv_label text="&#x2014;" x="205" y="23"><style name="section_style"/></lv_label>
+            <lv_obj x="286" y="14" width="1" height="26" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+            <lv_label text="CUP SIZE" x="296" y="10" style_text_font="caption_font"/>
+            <lv_label text="&#x2014;" x="296" y="23"><style name="section_style"/></lv_label>
+            <lv_obj x="377" y="14" width="1" height="26" style_bg_color="0xbdceba" style_bg_opa="255" style_border_width="0"/>
+            <lv_label text="STOCK" x="388" y="10" style_text_font="caption_font"/>
+            <lv_label name="stock" text="&#x2014;" x="388" y="23" width="70" height="25" long_mode="dots"><style name="section_style"/></lv_label>
+        </lv_obj>
     </view>
 </screen>

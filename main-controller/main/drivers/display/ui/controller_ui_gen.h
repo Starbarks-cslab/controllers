@@ -86,19 +86,50 @@ static inline int32_t controller_ui_style_transition_bezier_path_helper(const lv
  *----------------*/
 
 extern lv_style_t screen_style;
+extern lv_style_t panel_style;
+extern lv_style_t header_style;
+extern lv_style_t pill_style;
+extern lv_style_t eyebrow_style;
 extern lv_style_t title_style;
+extern lv_style_t section_style;
+extern lv_style_t body_style;
+extern lv_style_t icon_tile_style;
+extern lv_style_t footer_style;
+extern lv_style_t progress_track;
+extern lv_style_t progress_active;
 
 /*----------------
  * Fonts
  *----------------*/
 
+/* Targets: any */
+extern lv_font_t * caption_font;
+extern lv_font_t * label_font;
+extern lv_font_t * body_font;
+extern lv_font_t * name_font;
+extern lv_font_t * section_font;
+extern lv_font_t * heading_font;
+extern lv_font_t * title_font;
 
 
 /*----------------
  * Images
  *----------------*/
 
-
+/* Targets: any */
+extern const void * logo_boot;
+extern const void * logo_header;
+extern const void * badge_icon;
+extern const void * warn_icon;
+extern const void * load_icon;
+extern const void * cross_icon;
+extern const void * capsule_icon;
+extern const void * capsule_small_icon;
+extern const void * user_icon;
+extern const void * selected_card_image;
+extern const void * available_card;
+extern const void * unavailable_card;
+extern const void * unavailable_selected_card;
 
 /*----------------
  * Subjects
@@ -131,11 +162,14 @@ void controller_ui_init_gen(const char * asset_path);
  **********************/
 
 /*Include all the widgets, components and screens of this library*/
+#include "screens/admin_menu_gen.h"
 #include "screens/booting_gen.h"
 #include "screens/capsule_select_gen.h"
+#include "screens/diagnosis_gen.h"
 #include "screens/dispensing_gen.h"
 #include "screens/loading_gen.h"
 #include "screens/maintenance_gen.h"
+#include "screens/refill_gen.h"
 #include "screens/sign_in_gen.h"
 #include "screens/system_fault_gen.h"
 

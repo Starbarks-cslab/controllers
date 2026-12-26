@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -23,26 +24,58 @@
 
 static const char *TAG = "S3-05 status_logging";
 
+#if CONFIG_MACHINE_ILI9488_DISPLAY
+static machine_state_snapshot_t last_machine;
+static user_auth_snapshot_t last_auth;
+static bool have_last_view;
+
+static bool view_changed(const machine_state_snapshot_t *machine, const user_auth_snapshot_t *auth)
+{
+    return !have_last_view || machine->state != last_machine.state ||
+           machine->phase != last_machine.phase || machine->selected_index != last_machine.selected_index ||
+           strcmp(machine->reason, last_machine.reason) != 0 ||
+           strcmp(machine->message, last_machine.message) != 0 ||
+           auth->remaining_capsules != last_auth.remaining_capsules || auth->is_admin != last_auth.is_admin ||
+           strcmp(auth->card_identifier, last_auth.card_identifier) != 0 ||
+           strcmp(auth->name, last_auth.name) != 0;
+}
+#endif
+
 void status_logging_task(void *arg)
 {
-    TickType_t last_wake = xTaskGetTickCount();
-
-    ESP_LOGI(TAG, "started, period %d ms", STATUS_LOGGING_PERIOD_MS);
+    ESP_LOGI(TAG, "started, log period %d ms", STATUS_LOGGING_PERIOD_MS);
 #if CONFIG_MACHINE_ILI9488_DISPLAY
+    ESP_LOGI(TAG, "display poll period %d ms", DISPLAY_UPDATE_PERIOD_MS);
+    const TickType_t period = pdMS_TO_TICKS(DISPLAY_UPDATE_PERIOD_MS);
     esp_err_t display_err = display_init();
     if (display_err != ESP_OK) {
         ESP_LOGE(TAG, "Display initialization failed: %s", esp_err_to_name(display_err));
     }
+#else
+    const TickType_t period = pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS);
 #endif
+    TickType_t last_wake = xTaskGetTickCount();
+    TickType_t last_log = last_wake - pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS);
     for (;;) {
         /* TODO: refresh the LEDs. */
+        const TickType_t now = xTaskGetTickCount();
+        const bool log_due = (TickType_t)(now - last_log) >= pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS);
         const machine_state_snapshot_t machine = machine_state_get();
         const user_auth_snapshot_t auth = user_auth_get();
+        bool refresh = log_due;
+#if CONFIG_MACHINE_ILI9488_DISPLAY
+        refresh = refresh || (display_err == ESP_OK && view_changed(&machine, &auth));
+#endif
+        if (!refresh) {
+            xTaskDelayUntil(&last_wake, period);
+            continue;
+        }
         const char *detail = machine.reason[0] ? machine.reason : machine.message;
         char selection[160] = "";
-        const machine_snapshot_t *identity = NULL;
+        /* Authentication starts only after identity initialization succeeds. */
+        const bool has_session = auth.card_identifier[0] != '\0';
+        const machine_snapshot_t *identity = has_session ? machine_identity_acquire() : NULL;
         if (machine.phase == MACHINE_PHASE_SELECTION) {
-            identity = machine_identity_acquire();
             if (identity && machine.selected_index >= 0 &&
                 (size_t)machine.selected_index < identity->module_count) {
                 const machine_module_t *module = &identity->modules[machine.selected_index];
@@ -57,13 +90,19 @@ void status_logging_task(void *arg)
 #if CONFIG_MACHINE_ILI9488_DISPLAY
         if (display_err == ESP_OK) {
             display_update(&machine, &auth, identity);
+            last_machine = machine;
+            last_auth = auth;
+            have_last_view = true;
         }
 #endif
-        if (machine.phase == MACHINE_PHASE_SELECTION) machine_identity_release();
-        ESP_LOGI(TAG, "machine=%s phase=%s user=%s budget=%" PRId64 " selected=%d msg=\"%s\" selection=\"%s\"",
-                 machine_state_name(machine.state), machine_phase_name(machine.phase),
-                 auth.card_identifier[0] ? "yes" : "no", auth.remaining_capsules,
-                 machine.selected_index, detail, selection);
-        xTaskDelayUntil(&last_wake, pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS));
+        if (has_session) machine_identity_release();
+        if (log_due) {
+            ESP_LOGI(TAG, "machine=%s phase=%s user=%s budget=%" PRId64 " selected=%d msg=\"%s\" selection=\"%s\"",
+                     machine_state_name(machine.state), machine_phase_name(machine.phase),
+                     auth.card_identifier[0] ? "yes" : "no", auth.remaining_capsules,
+                     machine.selected_index, detail, selection);
+            last_log = now;
+        }
+        xTaskDelayUntil(&last_wake, period);
     }
 }
