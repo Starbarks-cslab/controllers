@@ -3,6 +3,7 @@
  * @file module_receiver.c
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -15,6 +16,30 @@
 
 static const char *TAG = "S3-04 module_receiver";
 
+/* Statuses arrive every second; log one only when it differs from the last logged
+ * one, or as a sign of life every LOG_REPEAT_COUNT statuses. */
+#define LOG_REPEAT_COUNT 30
+
+static void log_status(const module_status_t *status)
+{
+    static char last[600];
+    static int repeats;
+    static char line[600]; /* static: keeps the task stack small */
+    snprintf(line, sizeof(line), "%s: %.1f g, %s, IR %s, fault %s",
+             status->module_id, status->weight_grams, status->state,
+             status->ir_detected ? "blocked" : "clear", status->fault);
+    if (strcmp(line, last) == 0 && ++repeats < LOG_REPEAT_COUNT) {
+        return;
+    }
+    if (strcmp(line, last) == 0) {
+        ESP_LOGI(TAG, "%s (unchanged, %d statuses)", line, repeats);
+    } else {
+        ESP_LOGI(TAG, "%s", line);
+        strcpy(last, line);
+    }
+    repeats = 0;
+}
+
 void module_receiver_task(void *arg)
 {
     (void)arg;
@@ -23,7 +48,7 @@ void module_receiver_task(void *arg)
     ESP_LOGI(TAG, "started, waiting for module data");
     for (;;) {
         xQueueReceive(module_queue, &message, portMAX_DELAY);
-        ESP_LOGI(TAG, "Received BLE module status: %.*s", (int)message.length, message.json);
+        ESP_LOGD(TAG, "Received BLE module status: %.*s", (int)message.length, message.json);
         module_status_t status;
         esp_err_t err = module_status_parse(message.json, message.length, &status);
         if (err != ESP_OK) {
@@ -43,9 +68,7 @@ void module_receiver_task(void *arg)
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot record BLE confirmation for module %s: %s", status.module_id, esp_err_to_name(err));
         }
-        ESP_LOGI(TAG, "module=%s weight=%.3f g state=%s ir=%s fault=%s",
-                 status.module_id, status.weight_grams, status.state,
-                 status.ir_detected ? "true" : "false", status.fault);
+        log_status(&status);
 
         if (status.timestamp[0] == '\0') {
             err = time_sync_utc(status.timestamp, sizeof(status.timestamp));

@@ -125,11 +125,16 @@ void report_machine_status(void)
 void report_module_status(const module_status_t *status)
 {
     const machine_snapshot_t *snapshot = machine_identity_acquire();
+    static bool waiting_logged; /* statuses arrive every second: say it once */
     if (snapshot == NULL) {
         machine_identity_release();
-        ESP_LOGW(TAG, "Module %s status not published before login", status->module_id);
+        if (!waiting_logged) {
+            ESP_LOGW(TAG, "Module statuses are not published until a login loads the configuration");
+            waiting_logged = true;
+        }
         return;
     }
+    waiting_logged = false;
     char *flavor_id = NULL;
     bool found = false;
     for (size_t i = 0; i < snapshot->module_count; ++i) {

@@ -5,6 +5,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -59,10 +60,17 @@ void status_logging_task(void *arg)
             display_update(&machine, selection);
         }
 #endif
-        ESP_LOGI(TAG, "machine=%s phase=%s user=%s budget=%" PRId64 " selected=%d msg=\"%s\" selection=\"%s\"",
+        /* The console shows the machine status when it changes, not every period. */
+        static char logged[480];
+        static char line[480]; /* static: keeps the task stack small */
+        snprintf(line, sizeof(line), "%s / %s | user %s, budget %" PRId64 "%s%s%s%s",
                  machine_state_name(machine.state), machine_phase_name(machine.phase),
-                 auth.card_identifier[0] ? "yes" : "no", auth.remaining_capsules,
-                 machine.selected_index, detail, selection);
+                 auth.card_identifier[0] ? "logged in" : "none", auth.remaining_capsules,
+                 selection[0] ? " | " : "", selection, detail[0] ? " | " : "", detail);
+        if (strcmp(line, logged) != 0) {
+            ESP_LOGI(TAG, "%s", line);
+            strcpy(logged, line);
+        }
         xTaskDelayUntil(&last_wake, pdMS_TO_TICKS(STATUS_LOGGING_PERIOD_MS));
     }
 }

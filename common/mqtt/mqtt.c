@@ -134,7 +134,8 @@ esp_err_t mqtt_publish_main_status(const char *dispenser_id, const char *timesta
 
     int message_id = esp_mqtt_client_publish(client, topic, json, 0, 1, 1);
     if (message_id >= 0) {
-        ESP_LOGI(TAG, "Submitted main status to %s (message %d): %s", topic, message_id, json);
+        ESP_LOGI(TAG, "Published main status (connection %s, fault %s)", connection, fault);
+        ESP_LOGD(TAG, "%s (message %d): %s", topic, message_id, json);
     }
     cJSON_free(json);
     if (message_id < 0) {
@@ -170,7 +171,7 @@ esp_err_t mqtt_publish_module_status(const module_status_t *status, const char *
     }
     int message_id = esp_mqtt_client_enqueue(client, topic, json, 0, 1, 1, true);
     if (message_id >= 0) {
-        ESP_LOGI(TAG, "Queued module status to %s (message %d): %s", topic, message_id, json);
+        ESP_LOGD(TAG, "Queued module status to %s (message %d): %s", topic, message_id, json);
     }
     cJSON_free(json);
     if (message_id < 0) {
