@@ -62,17 +62,4 @@ config MACHINE_MOCK_INPUT
     depends on ESP_CONSOLE_UART || ESP_CONSOLE_USB_SERIAL_JTAG
     default n
 
-config MACHINE_DEMO_LOGIN
-    bool "Demo: present a fixed card instead of the NFC reader"
-    default n
-    help
-        Presents MACHINE_DEMO_CARD whenever the machine waits on the login
-        screen, so a board without an NFC reader can show a full session.
-        Never enable it on a dispenser that is in service.
-
-config MACHINE_DEMO_CARD
-    string "Demo card identifier"
-    depends on MACHINE_DEMO_LOGIN
-    default "DEMO-ADMIN-CARD"
-
 endmenu
