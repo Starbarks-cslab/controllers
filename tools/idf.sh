@@ -34,6 +34,10 @@ if [ -z "$IDF_PATH" ]; then
 fi
 
 python="${IDF_PYTHON_ENV_PATH:+$IDF_PYTHON_ENV_PATH/bin/}python"
+if [ "$1" = "python" ]; then
+    shift
+    exec "$python" "$@"
+fi
 if [ "$1" = "ports" ]; then
     exec "$python" "$(dirname "$0")/ports.py"
 fi

@@ -57,6 +57,10 @@ const char *machine_phase_name(machine_phase_t phase)
         case MACHINE_PHASE_LOADING: return "LOADING";
         case MACHINE_PHASE_SELECTION: return "SELECTION";
         case MACHINE_PHASE_DISPENSING: return "DISPENSING";
+        case MACHINE_PHASE_ADMIN_MENU: return "ADMIN MENU";
+        case MACHINE_PHASE_REFILL: return "REFILL";
+        case MACHINE_PHASE_DIAGNOSIS: return "DIAGNOSIS";
+        case MACHINE_PHASE_CHECKING_BUDGET: return "CHECKING BUDGET";
         default: return "??";
     }
 }
@@ -80,7 +84,9 @@ void machine_state_move(int32_t steps, size_t count)
     int64_t index = (int64_t)current.selected_index + steps;
     if (index >= (int64_t)count) index = (int64_t)count - 1;
     if (index < 0) index = 0;
-    if (current.phase == MACHINE_PHASE_SELECTION) current.selected_index = (int16_t)index;
+    if (current.phase == MACHINE_PHASE_SELECTION || current.phase == MACHINE_PHASE_ADMIN_MENU) {
+        current.selected_index = (int16_t)index;
+    }
     portEXIT_CRITICAL(&state_lock);
 }
 

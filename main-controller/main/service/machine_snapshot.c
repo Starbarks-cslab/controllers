@@ -150,6 +150,47 @@ void machine_snapshot_delete(machine_snapshot_t *snapshot)
 {
     if (!snapshot) return;
     cJSON_Delete(snapshot->json);
+    cJSON_Delete(snapshot->flavors_json);
     free(snapshot->modules);
     free(snapshot);
+}
+
+esp_err_t machine_snapshot_set_flavors(machine_snapshot_t *snapshot, cJSON *flavors)
+{
+    if (!snapshot || !flavors || snapshot->flavors_json) {
+        ESP_LOGE(TAG, "Invalid flavor catalogue assignment");
+        return ESP_ERR_INVALID_ARG;
+    }
+    const cJSON *items = cJSON_GetObjectItemCaseSensitive(flavors, "items");
+    if (!cJSON_IsArray(items)) {
+        ESP_LOGE(TAG, "Invalid flavor catalogue");
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    const cJSON *item;
+    cJSON_ArrayForEach(item, items) {
+        const char *id;
+        const char *name;
+        if (!json_read_text(item, "flavorId", &id, true) ||
+            !json_read_text(item, "name", &name, true)) {
+            return ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    for (size_t i = 0; i < snapshot->module_count; ++i) {
+        const char *name = NULL;
+        cJSON_ArrayForEach(item, items) {
+            const cJSON *id = cJSON_GetObjectItemCaseSensitive(item, "flavorId");
+            if (strcmp(id->valuestring, snapshot->modules[i].flavor_id) == 0) {
+                name = cJSON_GetObjectItemCaseSensitive(item, "name")->valuestring;
+                break;
+            }
+        }
+        if (!name) {
+            ESP_LOGE(TAG, "No name for flavor %s", snapshot->modules[i].flavor_id);
+            for (size_t j = 0; j < i; ++j) snapshot->modules[j].flavor_name = NULL;
+            return ESP_ERR_INVALID_RESPONSE;
+        }
+        snapshot->modules[i].flavor_name = name;
+    }
+    snapshot->flavors_json = flavors;
+    return ESP_OK;
 }

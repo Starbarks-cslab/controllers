@@ -1,0 +1,36 @@
+<screen>
+    <view width="480" height="320" scrollbar_mode="off">
+        <style name="screen_style"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_label name="user_name" text="Administrator" x="82" y="15" width="250" height="22" long_mode="dots" style_text_font="name_font"/>
+            <lv_obj x="359" y="14" width="99" height="24">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_label text="ADMIN MENU" align="center"/>
+            </lv_obj>
+        </lv_obj>
+        <lv_label text="Administrator menu" x="22" y="65" style_text_font="heading_font"/>
+        <lv_obj name="capsules_option" x="22" y="105" width="436" height="42" style_bg_opa="255" style_bg_color="0xd5e6cf" style_border_width="2" style_border_color="0xddbe65" style_radius="12" style_pad_all="0">
+            <lv_image src="capsule_small_icon" x="12" y="3"/>
+            <lv_label text="Capsules" x="62" y="1"><style name="section_style"/></lv_label>
+            <lv_label text="Select and dispense a capsule" x="62" y="24" style_text_font="caption_font" style_text_color="0x50675b"/>
+        </lv_obj>
+        <lv_obj name="refill_option" x="22" y="155" width="436" height="42" style_bg_opa="255" style_bg_color="0xf7f1de" style_border_width="1" style_border_color="0xbdceba" style_radius="12" style_pad_all="0">
+            <lv_image src="load_icon" x="10" y="1"/>
+            <lv_label text="Refill capsules" x="62" y="1"><style name="section_style"/></lv_label>
+            <lv_label text="Mock: open the machine top" x="62" y="24" style_text_font="caption_font" style_text_color="0x50675b"/>
+        </lv_obj>
+        <lv_obj name="diagnosis_option" x="22" y="205" width="436" height="42" style_bg_opa="255" style_bg_color="0xf7f1de" style_border_width="1" style_border_color="0xbdceba" style_radius="12" style_pad_all="0">
+            <lv_image src="load_icon" x="10" y="1"/>
+            <lv_label text="Diagnosis" x="62" y="1"><style name="section_style"/></lv_label>
+            <lv_label text="Live connectivity and runtime information" x="62" y="24" style_text_font="caption_font" style_text_color="0x50675b"/>
+        </lv_obj>
+        <lv_label name="message" text="" x="22" y="248" width="436" height="17" long_mode="dots" style_text_font="caption_font"/>
+        <lv_obj x="0" y="266" width="480" height="54">
+            <style name="panel_style"/><style name="footer_style"/>
+            <lv_label text="Rotate: select / OK: open / Cancel: sign out" x="22" y="18" style_text_font="caption_font"/>
+            <lv_label name="footer_unit" text="DISPENSER" align="top_right" x="-22" y="18" width="120" height="20" long_mode="dots" style_text_align="right"/>
+        </lv_obj>
+    </view>
+</screen>

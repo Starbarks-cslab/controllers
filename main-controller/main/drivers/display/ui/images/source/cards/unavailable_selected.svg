@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="113" height="110" viewBox="0 0 113 110">
+  <defs>
+    <pattern id="checks" width="42" height="44" patternUnits="userSpaceOnUse">
+      <rect width="42" height="44" fill="#292929"/>
+      <path d="M0 0H21V22H0ZM21 22H42V44H21Z" fill="#383838"/>
+    </pattern>
+  </defs>
+  <rect width="113" height="110" fill="url(#checks)"/>
+</svg>

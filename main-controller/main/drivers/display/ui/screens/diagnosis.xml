@@ -1,0 +1,36 @@
+<screen>
+    <view width="480" height="320" scrollbar_mode="off">
+        <style name="screen_style"/>
+        <lv_obj x="0" y="0" width="480" height="52">
+            <style name="panel_style"/><style name="header_style"/>
+            <lv_image src="logo_header" x="22" y="6"/>
+            <lv_obj x="359" y="14" width="99" height="24">
+                <style name="panel_style"/><style name="pill_style"/>
+                <lv_label text="DIAGNOSIS" align="center"/>
+            </lv_obj>
+        </lv_obj>
+        <lv_label text="Diagnosis" x="22" y="65" style_text_font="heading_font"/>
+        <lv_label name="state" text="Live runtime information" x="164" y="73" width="294" height="20" long_mode="dots" style_text_align="right"><style name="body_style"/></lv_label>
+        <lv_label text="WI-FI / SIGNAL" x="22" y="105"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="wifi" text="Unavailable" x="22" y="122" width="210" height="20" long_mode="dots"/>
+        <lv_label text="IP ADDRESS" x="248" y="105"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="ip" text="Unavailable" x="248" y="122" width="210" height="20" long_mode="dots"/>
+        <lv_label text="MQTT BROKER" x="22" y="145"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="mqtt" text="Not connected" x="22" y="162" width="210" height="20" long_mode="dots"/>
+        <lv_label text="BLUETOOTH" x="248" y="145"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="ble" text="Not ready" x="248" y="162" width="210" height="20" long_mode="dots"/>
+        <lv_label text="UPTIME SINCE BOOT" x="22" y="185"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="uptime" text="Unavailable" x="22" y="202" width="210" height="20" long_mode="dots"/>
+        <lv_label text="MODULES" x="248" y="185"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="modules" text="Configuration unavailable" x="248" y="202" width="210" height="20" long_mode="dots"/>
+        <lv_label text="INTERNAL HEAP / MINIMUM" x="22" y="225"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="heap" text="Unavailable" x="22" y="242" width="210" height="20" long_mode="dots"/>
+        <lv_label text="LARGEST FREE BLOCK" x="248" y="225"><style name="eyebrow_style"/></lv_label>
+        <lv_label name="largest" text="Unavailable" x="248" y="242" width="210" height="20" long_mode="dots"/>
+        <lv_obj x="0" y="266" width="480" height="54">
+            <style name="panel_style"/><style name="footer_style"/>
+            <lv_label text="OK or Cancel: return to admin menu" x="22" y="18" style_text_font="caption_font"/>
+            <lv_label name="footer_unit" text="DISPENSER" align="top_right" x="-22" y="18" width="120" height="20" long_mode="dots" style_text_align="right"/>
+        </lv_obj>
+    </view>
+</screen>

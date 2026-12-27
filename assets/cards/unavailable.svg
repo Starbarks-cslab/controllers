@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="110" viewBox="0 0 80 110">
+  <defs>
+    <clipPath id="card"><path d="M0 0L80 10V100L0 110Z"/></clipPath>
+    <pattern id="checks" width="42" height="44" patternUnits="userSpaceOnUse">
+      <rect width="42" height="44" fill="#292929"/>
+      <path d="M0 0H21V22H0ZM21 22H42V44H21Z" fill="#383838"/>
+    </pattern>
+  </defs>
+  <path d="M0 0L80 10V100L0 110Z" fill="url(#checks)" stroke="#777777"/>
+</svg>
