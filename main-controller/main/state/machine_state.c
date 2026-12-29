@@ -70,7 +70,10 @@ void machine_state_set_phase(machine_phase_t phase, const char *message)
     portENTER_CRITICAL(&state_lock);
     machine_phase_t previous = current.phase;
     current.phase = phase;
-    current.selected_index = 0;
+    /* The dispensing screen still shows the selected capsule. */
+    if (phase != MACHINE_PHASE_CHECKING_BUDGET && phase != MACHINE_PHASE_DISPENSING) {
+        current.selected_index = 0;
+    }
     current.message[0] = '\0';
     if (message) strlcpy(current.message, message, sizeof(current.message));
     portEXIT_CRITICAL(&state_lock);
@@ -84,9 +87,17 @@ void machine_state_move(int32_t steps, size_t count)
     int64_t index = (int64_t)current.selected_index + steps;
     if (index >= (int64_t)count) index = (int64_t)count - 1;
     if (index < 0) index = 0;
-    if (current.phase == MACHINE_PHASE_SELECTION || current.phase == MACHINE_PHASE_ADMIN_MENU) {
+    if (current.phase == MACHINE_PHASE_SELECTION || current.phase == MACHINE_PHASE_ADMIN_MENU ||
+        current.phase == MACHINE_PHASE_CHECKING_BUDGET) {
         current.selected_index = (int16_t)index;
     }
+    portEXIT_CRITICAL(&state_lock);
+}
+
+void machine_state_clear_message(void)
+{
+    portENTER_CRITICAL(&state_lock);
+    current.message[0] = '\0';
     portEXIT_CRITICAL(&state_lock);
 }
 

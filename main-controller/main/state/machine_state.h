@@ -43,7 +43,7 @@ typedef struct {
     machine_state_t state;
     char reason[MACHINE_STATE_REASON_SIZE]; /* OUT_OF_SERVICE only */
     machine_phase_t phase;
-    int16_t selected_index; /* SELECTION */
+    int16_t selected_index; /* SELECTION, kept in CHECKING_BUDGET and DISPENSING */
     char message[MACHINE_STATE_MESSAGE_SIZE];
 } machine_state_snapshot_t;
 
@@ -73,4 +73,5 @@ const char *machine_state_name(machine_state_t state);
 
 void machine_state_set_phase(machine_phase_t phase, const char *message);
 void machine_state_move(int32_t steps, size_t count);
+void machine_state_clear_message(void);
 const char *machine_phase_name(machine_phase_t phase);
