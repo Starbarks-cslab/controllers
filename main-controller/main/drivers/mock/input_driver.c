@@ -95,7 +95,7 @@ static void input_task(void *arg)
     }
 }
 
-esp_err_t input_driver_start(QueueHandle_t queue)
+esp_err_t mock_input_start(QueueHandle_t queue)
 {
     if (queue == NULL) {
         return ESP_ERR_INVALID_ARG;
