@@ -8,11 +8,14 @@
 #include "esp_err.h"
 
 /*
- * IR break-beam on the capsule rail. The emitter and receiver of an IR
- * obstacle module (LM393 comparator) were moved to opposite sides of the rail,
- * so the receiver normally sees the emitter and the module reports "obstacle"
- * (output low). A capsule passing between them blocks the beam and the output
- * goes high: the logic is the reverse of the stock module.
+ * IR break-beam on the capsule rail, made of two unmodified IR obstacle
+ * modules (HW-201, LM393 comparator) facing each other across the rail. One
+ * only supplies the light: its output is not connected. The other senses it
+ * and drives this pin; its own IR LED is covered, so light reflected by a
+ * capsule cannot reach its receiver. The receiver normally sees the opposite
+ * emitter and reports "obstacle" (output low). A capsule passing between them
+ * blocks the beam and the output goes high: the reverse of a single module
+ * used as a reflective sensor.
  */
 
 #include "../pins.h"
