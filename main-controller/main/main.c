@@ -115,8 +115,13 @@ void app_main(void)
 
     user_input_queue = create_queue(sizeof(input_event_t));
 
-#if CONFIG_MACHINE_MOCK_INPUT
     err = input_driver_start(user_input_queue);
+    if (err != ESP_OK) {
+        report_startup_failure("Input setup failed", err);
+        return;
+    }
+#if CONFIG_MACHINE_MOCK_INPUT
+    err = mock_input_start(user_input_queue);
     if (err != ESP_OK) {
         report_startup_failure("Mock input setup failed", err);
         return;

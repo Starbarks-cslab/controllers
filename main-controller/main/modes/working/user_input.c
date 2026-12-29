@@ -246,6 +246,8 @@ static void request_dispense(int16_t selected_index)
                 if (found && index <= INT16_MAX) machine_state_move((int32_t)index, module_count());
                 ESP_LOGW(TAG, "%s", message);
             } else {
+                /* The refresh may have reordered the modules. */
+                machine_state_move((int32_t)index - selected_index, module_count());
                 dispense_selected(module_id, flavor_id, auth.card_identifier);
             }
         }
@@ -372,6 +374,7 @@ void user_input_task(void *arg)
                 machine_state_set_phase(MACHINE_PHASE_LOGIN, NULL);
             } else if (event.kind == INPUT_ENCODER) {
                 machine_state_move(event.value, module_count());
+                machine_state_clear_message(); /* it was about the previous capsule */
             } else if (event.kind == INPUT_OK) {
                 
                 char message[MACHINE_STATE_MESSAGE_SIZE];

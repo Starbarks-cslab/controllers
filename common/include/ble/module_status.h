@@ -21,5 +21,6 @@ typedef struct {
 } module_status_t;
 
 esp_err_t module_status_parse(const char *json, size_t length, module_status_t *status);
+/* via: who forwards the reading ("main"), or NULL when the module publishes its own. */
 esp_err_t module_status_to_server_json(const module_status_t *status, const char *flavor_id,
-                                     char **json);
+                                     const char *via, char **json);

@@ -64,8 +64,15 @@ make local-test HOST_IP=10.159.99.85 ESP_IP=<main-controller-IP>
 make local-test-plan
 ```
 
+## Encoder and buttons
+
+The main controller reads the rotary encoder on GPIO13 (A) and GPIO14 (B), OK on GPIO15 and Cancel on GPIO16
+([`input_pins.h`](main-controller/main/drivers/include/input_pins.h)). All are active low with internal pull-ups.
+Buttons are debounced for 20 ms. Turning the encoder so that A falls first moves forward.
+
 ## Serial mock input
 
+The mock runs alongside the physical controls and is the only way to present a card.
 For development, enable **Enable serial mock user input** in `idf.py menuconfig` and flash the firmware.
 Run `python3 tools/mockgui/mockgui.py` to emulate the card and buttons.
 Only the input is simulated: confirming a valid selection **can move the

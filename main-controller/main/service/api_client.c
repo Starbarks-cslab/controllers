@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "state/user_auth.h"
@@ -114,24 +115,6 @@ static char *device_status_path(const char *device_id)
     return path;
 }
 
-static char *module_status_path(const char *device_id, const char *module_id)
-{
-    char *device = encode_device_id(device_id);
-    char *module = encode_device_id(module_id);
-    if (!device || !module) {
-        free(device);
-        free(module);
-        return NULL;
-    }
-    const char *format = "/api/v1/realtime/devices/%s/modules/%s/status";
-    size_t size = strlen(format) + strlen(device) + strlen(module) + 1;
-    char *path = malloc(size);
-    if (path) snprintf(path, size, format, device, module);
-    free(device);
-    free(module);
-    return path;
-}
-
 static esp_err_t request_json(const api_client_config_t *config, const char *path,
                               const char *header_name, const char *header_value, const char *request_body,
                               cJSON **response, int *http_status)
@@ -156,6 +139,8 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
     esp_http_client_config_t http_config = {
         .url = url,
         .cert_pem = config->server_cert_pem,
+        /* Without a pinned certificate, HTTPS uses the public CA bundle. */
+        .crt_bundle_attach = config->server_cert_pem ? NULL : esp_crt_bundle_attach,
         .event_handler = receive_response,
         .user_data = &buffer,
         .timeout_ms = API_TIMEOUT_MS,
@@ -217,10 +202,10 @@ static esp_err_t request_json(const api_client_config_t *config, const char *pat
 
 static bool valid_config(const api_client_config_t *config)
 {
+    /* An empty pinned certificate is a mistake; NULL selects the CA bundle. */
     return config &&
            valid_base_url(config->base_url, config->allow_insecure_http_for_development) &&
-           (strncmp(config->base_url, "http://", 7) == 0 ||
-            (config->server_cert_pem && *config->server_cert_pem));
+           (config->server_cert_pem == NULL || *config->server_cert_pem);
 }
 
 esp_err_t api_get_device_snapshot(const api_client_config_t *config, cJSON **response, int *http_status)
@@ -289,95 +274,6 @@ esp_err_t api_check_health(const api_client_config_t *config, int *http_status)
                           !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(response, "ready")))) {
         ESP_LOGE(TAG, "Server health response is not ready");
         err = ESP_ERR_INVALID_RESPONSE;
-    }
-    cJSON_Delete(response);
-    return err;
-}
-
-esp_err_t api_post_main_status(const api_client_config_t *config, const api_main_status_t *status, int *http_status)
-{
-    if (http_status) *http_status = 0;
-    if (!valid_config(config) || !valid_device_key(config->device_key) ||
-        !config->device_id || !*config->device_id ||
-        strlen(config->device_id) > API_MAX_DEVICE_ID_LENGTH || !status ||
-        !status->timestamp || !*status->timestamp || !status->connection || !status->fault || !*status->fault ||
-        (strcmp(status->connection, "primary") != 0 && strcmp(status->connection, "fallback") != 0 &&
-         strcmp(status->connection, "offline") != 0)) {
-        ESP_LOGE(TAG, "Invalid main status or API configuration");
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    char *path = device_status_path(config->device_id);
-    cJSON *body = cJSON_CreateObject();
-    if (!path || !body) {
-        free(path);
-        cJSON_Delete(body);
-        return ESP_ERR_NO_MEM;
-    }
-    if (!cJSON_AddStringToObject(body, "dispenserId", config->device_id) ||
-        !cJSON_AddStringToObject(body, "timestamp", status->timestamp) ||
-        !cJSON_AddStringToObject(body, "connection", status->connection) ||
-        !cJSON_AddStringToObject(body, "fault", status->fault)) {
-        free(path);
-        cJSON_Delete(body);
-        return ESP_ERR_NO_MEM;
-    }
-    char *json = cJSON_PrintUnformatted(body);
-    cJSON_Delete(body);
-    if (!json) {
-        free(path);
-        return ESP_ERR_NO_MEM;
-    }
-    cJSON *response = NULL;
-    esp_err_t err = request_json(config, path, "X-Device-Key", config->device_key, json, &response, http_status);
-    free(path);
-    cJSON_free(json);
-    if (err == ESP_OK) {
-        const cJSON *result = cJSON_GetObjectItemCaseSensitive(response, "result");
-        if (!cJSON_IsString(result) || !result->valuestring || strcmp(result->valuestring, "applied") != 0) {
-            ESP_LOGE(TAG, "Status was not applied: %s",
-                     cJSON_IsString(result) && result->valuestring ? result->valuestring : "invalid response");
-            err = ESP_ERR_INVALID_RESPONSE;
-        }
-    }
-    cJSON_Delete(response);
-    return err;
-}
-
-esp_err_t api_post_module_status(const api_client_config_t *config, const module_status_t *status,
-                                 const char *flavor_id, int *http_status)
-{
-    if (http_status) *http_status = 0;
-    if (!valid_config(config) || !valid_device_key(config->device_key) ||
-        !config->device_id || !*config->device_id ||
-        strlen(config->device_id) > API_MAX_DEVICE_ID_LENGTH || !status ||
-        strcmp(config->device_id, status->dispenser_id) != 0 || !*status->module_id) {
-        ESP_LOGE(TAG, "Invalid module status or API configuration");
-        return ESP_ERR_INVALID_ARG;
-    }
-    char *json = NULL;
-    esp_err_t err = module_status_to_server_json(status, flavor_id, &json);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot encode module status: %s", esp_err_to_name(err));
-        return err;
-    }
-    char *path = module_status_path(config->device_id, status->module_id);
-    if (!path) {
-        cJSON_free(json);
-        return ESP_ERR_NO_MEM;
-    }
-    cJSON *response = NULL;
-    err = request_json(config, path, "X-Device-Key", config->device_key, json, &response, http_status);
-    free(path);
-    cJSON_free(json);
-    if (err == ESP_OK) {
-        const cJSON *result = cJSON_GetObjectItemCaseSensitive(response, "result");
-        if (!cJSON_IsString(result) ||
-            (strcmp(result->valuestring, "applied") != 0 &&
-             strcmp(result->valuestring, "stale") != 0)) {
-            ESP_LOGE(TAG, "Invalid module-status result");
-            err = ESP_ERR_INVALID_RESPONSE;
-        }
     }
     cJSON_Delete(response);
     return err;

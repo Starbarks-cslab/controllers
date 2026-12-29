@@ -15,6 +15,11 @@
 #define USER_INPUT_STACK            8192
 #define USER_INPUT_CORE             NETWORK_CORE
 
+/* Encoder and button driver (aperiodic) */
+#define GPIO_INPUT_PRIORITY         5
+#define GPIO_INPUT_STACK            4096
+#define GPIO_INPUT_CORE             1
+
 /* Development serial input */
 #define MOCK_INPUT_PRIORITY         5
 #define MOCK_INPUT_STACK            4096

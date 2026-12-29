@@ -8,9 +8,28 @@ config MACHINE_WIFI_PASSWORD
     string "Wi-Fi password"
     default "plplplpl"
 
+config MACHINE_DEVICE_ID
+    string "Device ID"
+    default "demo-dispenser"
+    help
+        The dispenser's ID as registered on the server. Used for the REST API
+        and as the MQTT client ID.
+
 config MACHINE_MQTT_BROKER_URI
     string "MQTT broker URI"
     default "mqtt://10.155.106.85:1883"
+    help
+        Use mqtts:// for a broker with a publicly trusted certificate.
+        Use mqtt:// only on a trusted local test network.
+
+config MACHINE_MQTT_USERNAME
+    string "MQTT broker username (optional)"
+    default ""
+
+config MACHINE_MQTT_PASSWORD
+    string "MQTT broker password (local configuration only)"
+    depends on MACHINE_MQTT_USERNAME != ""
+    default ""
 
 config MACHINE_API_BASE_URL
     string "Machine API base URL"

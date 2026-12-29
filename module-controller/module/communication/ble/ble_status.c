@@ -39,8 +39,14 @@ static void indicate_status(const module_status_t *status, uint32_t subscription
         ESP_LOGE(TAG, "Module status exceeds payload buffer");
         return;
     }
+    module_ble_delivery_t delivery = module_ble_delivery();
+    if (delivery.awaiting) {
+        ESP_LOGW(TAG, "Previous status still unconfirmed (%" PRIu32 " sent, %" PRIu32
+                      " confirmed, %" PRIu32 " failed)",
+                 delivery.sent, delivery.confirmed, delivery.failed);
+    }
     if (module_ble_indicate(subscription, payload, (size_t)length)) {
-        ESP_LOGI(TAG, "Published status: %s", payload);
+        ESP_LOGI(TAG, "Sent status: %s", payload);
     }
 }
 

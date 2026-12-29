@@ -128,7 +128,7 @@ esp_err_t module_status_parse(const char *json, size_t length, module_status_t *
 }
 
 esp_err_t module_status_to_server_json(const module_status_t *status, const char *flavor_id,
-                                     char **json)
+                                     const char *via, char **json)
 {
     if (json == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -159,6 +159,9 @@ esp_err_t module_status_to_server_json(const module_status_t *status, const char
             fault = "dispenseFailed";
         }
         valid = cJSON_AddStringToObject(root, "fault", fault) != NULL;
+    }
+    if (valid && via != NULL) {
+        valid = cJSON_AddStringToObject(root, "via", via) != NULL;
     }
     if (valid) {
         *json = cJSON_PrintUnformatted(root);
