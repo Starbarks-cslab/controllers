@@ -69,6 +69,23 @@ static void set_image(lv_obj_t *image, const void *src)
     if (lv_image_get_src(image) != src) lv_image_set_src(image, src);
 }
 
+/* A flavour keeps one colour wherever its card is drawn. The card assets are
+ * yellow when selected and blue at the side, which read as two flavours
+ * trading colours; a tint by position in the dispenser replaces that. */
+static const uint32_t flavor_colors[] = {0xF2C14E, 0x62B6E8, 0x7BC47F, 0xE58FB1, 0xB79CED, 0xF28C57};
+
+static void set_tint(lv_obj_t *image, const machine_snapshot_t *identity, const machine_module_t *module,
+                     bool tinted)
+{
+    const size_t index = module ? (size_t)(module - identity->modules) : 0;
+    const lv_color_t color = lv_color_hex(flavor_colors[index % (sizeof(flavor_colors) / sizeof(flavor_colors[0]))]);
+    const lv_opa_t opa = tinted && module ? LV_OPA_90 : LV_OPA_TRANSP;
+    if (lv_obj_get_style_image_recolor_opa(image, 0) == opa &&
+        (opa == LV_OPA_TRANSP || lv_color_eq(lv_obj_get_style_image_recolor(image, 0), color))) return;
+    lv_obj_set_style_image_recolor(image, color, 0);
+    lv_obj_set_style_image_recolor_opa(image, opa, 0);
+}
+
 static void set_message(const char *name, const char *text)
 {
     lv_obj_t *label = widget(name);
@@ -119,7 +136,7 @@ static const machine_module_t *selected_module(const machine_state_snapshot_t *m
     return NULL;
 }
 
-static void update_neighbor(const machine_module_t *module, bool previous)
+static void update_neighbor(const machine_snapshot_t *identity, const machine_module_t *module, bool previous)
 {
     lv_obj_t *card = widget(previous ? "previous_card" : "next_card");
     lv_obj_t *icon = widget(previous ? "previous_icon" : "next_icon");
@@ -131,6 +148,7 @@ static void update_neighbor(const machine_module_t *module, bool previous)
 
     const bool unavailable = machine_module_unavailable_reason(module) != NULL;
     set_image(card, unavailable ? unavailable_card : available_card);
+    set_tint(card, identity, module, !unavailable);
     /* The blue asset faces left; the checkerboard asset faces right. */
     lv_image_set_rotation(card, previous == unavailable ? 1800 : 0);
     set_image(icon, unavailable ? cross_icon : capsule_small_icon);
@@ -160,6 +178,7 @@ static void update_selection(const machine_state_snapshot_t *machine,
                                  "Selection is no longer available";
     set_text(widget("selected"), module ? module->flavor_name : "No capsule");
     set_image(widget("selected_card"), reason ? unavailable_selected_card : selected_card_image);
+    set_tint(widget("selected_card"), identity, module, !reason);
     set_image(widget("selected_icon"), reason ? cross_icon : capsule_icon);
     lv_obj_set_size(widget("selected_icon"), reason ? 26 : 44, reason ? 26 : 40);
     lv_obj_set_pos(widget("selected_icon"), reason ? 226 : 217, reason ? 142 : 135);
@@ -178,8 +197,8 @@ static void update_selection(const machine_state_snapshot_t *machine,
         previous = &identity->modules[(index + identity->module_count - 1) % identity->module_count];
         next = &identity->modules[(index + 1) % identity->module_count];
     }
-    update_neighbor(previous, true);
-    update_neighbor(next, false);
+    update_neighbor(identity, previous, true);
+    update_neighbor(identity, next, false);
 
     snprintf(text, sizeof(text), "\xE2\x80\x94");
     if (module && module->ble_confirmed && machine_module_stock(module) != MACHINE_STOCK_UNCERTAIN) {
