@@ -10,8 +10,12 @@ static const char *TAG = "machine_snapshot";
 
 machine_stock_t machine_module_stock(const machine_module_t *module)
 {
-    if (!module || !module->stock_state || strcmp(module->stock_state, "confirmed") != 0 ||
-        !module->has_weight || !module->weight_observed_at ||
+    if (!module) return MACHINE_STOCK_UNCERTAIN;
+    /* A reading the module has just sent stands in for the server's confirmation. */
+    const bool confirmed = module->live_weight ||
+        (module->stock_state && strcmp(module->stock_state, "confirmed") == 0 &&
+         module->has_weight && module->weight_observed_at);
+    if (!confirmed ||
         !isfinite(module->weight_grams) || module->weight_grams < 0 ||
         !isfinite(module->sensor_tolerance) || module->sensor_tolerance < 0 ||
         !isfinite(module->unit_weight) || module->unit_weight <= 0) {

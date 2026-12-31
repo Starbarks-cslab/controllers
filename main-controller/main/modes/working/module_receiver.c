@@ -64,7 +64,7 @@ void module_receiver_task(void *arg)
             ESP_LOGW(TAG, "Ignoring stale or unmatched BLE status for %s", status.module_id);
             continue;
         }
-        err = machine_identity_observe_module(status.module_id);
+        err = machine_identity_observe_module(status.module_id, status.weight_grams);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Cannot record BLE confirmation for module %s: %s", status.module_id, esp_err_to_name(err));
         }

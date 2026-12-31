@@ -30,6 +30,8 @@ typedef struct {
 
     bool has_weight;
     double weight_grams;
+    /* weight_grams is the module's latest BLE reading, not the server's record. */
+    bool live_weight;
 
     const char* weight_observed_at;
     const char* stock_state;
