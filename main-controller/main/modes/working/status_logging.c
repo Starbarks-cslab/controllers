@@ -4,6 +4,7 @@
  */    
 
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -39,6 +40,29 @@ static bool view_changed(const machine_state_snapshot_t *machine, const user_aut
            strcmp(auth->card_identifier, last_auth.card_identifier) != 0 ||
            strcmp(auth->name, last_auth.name) != 0;
 }
+
+/* What the selection screen shows of the modules: presence, availability and
+ * capsule count. It changes when a module reports another weight over BLE. */
+static uint32_t last_stock;
+
+static uint32_t stock_view(void)
+{
+    uint32_t view = 2166136261u;
+    const machine_snapshot_t *identity = machine_identity_acquire();
+    for (size_t i = 0; identity && i < identity->module_count; ++i) {
+        const machine_module_t *module = &identity->modules[i];
+        const machine_stock_t stock = machine_module_stock(module);
+        uint32_t capsules = 0;
+        if (stock != MACHINE_STOCK_UNCERTAIN) {
+            const double count = floor(fmax(0, module->weight_grams - module->sensor_tolerance) /
+                                       module->unit_weight);
+            capsules = count < 1000000 ? (uint32_t)count : 1000000;
+        }
+        view = (view ^ (capsules << 3 | (uint32_t)stock << 1 | module->ble_confirmed)) * 16777619u;
+    }
+    machine_identity_release();
+    return view;
+}
 #endif
 
 void status_logging_task(void *arg)
@@ -65,6 +89,12 @@ void status_logging_task(void *arg)
         bool refresh = log_due;
 #if CONFIG_MACHINE_ILI9488_DISPLAY
         refresh = refresh || (display_err == ESP_OK && view_changed(&machine, &auth));
+        uint32_t stock = last_stock;
+        if (display_err == ESP_OK && machine.phase == MACHINE_PHASE_SELECTION &&
+            auth.card_identifier[0] != '\0') {
+            stock = stock_view();
+            refresh = refresh || stock != last_stock;
+        }
 #endif
         if (!refresh) {
             xTaskDelayUntil(&last_wake, period);
@@ -92,6 +122,7 @@ void status_logging_task(void *arg)
             display_update(&machine, &auth, identity);
             last_machine = machine;
             last_auth = auth;
+            last_stock = stock;
             have_last_view = true;
         }
 #endif

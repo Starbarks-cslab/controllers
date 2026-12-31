@@ -1,5 +1,6 @@
 #include "machine_identity.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,6 +18,7 @@
 typedef struct observed_module {
     char module_id[MODULE_ID_MAX_LENGTH + 1];
     int64_t last_seen;
+    double weight_grams;
     struct observed_module *next;
 } observed_module_t;
 
@@ -24,6 +26,15 @@ static const char *TAG = "machine_identity";
 static SemaphoreHandle_t identity_lock;
 static machine_snapshot_t *current;
 static observed_module_t *observed_modules;
+
+/* The module's own reading is newer than the weight the server returned. */
+static void apply_observation(machine_module_t *module, const observed_module_t *observed)
+{
+    module->ble_confirmed = true;
+    module->has_weight = true;
+    module->live_weight = true;
+    module->weight_grams = observed->weight_grams;
+}
 
 esp_err_t machine_identity_init(void)
 {
@@ -57,7 +68,7 @@ const machine_snapshot_t* machine_identity_acquire(void)
             current->modules[i].ble_confirmed = false;
             for (const observed_module_t *observed = observed_modules; observed; observed = observed->next) {
                 if (strcmp(current->modules[i].module_id, observed->module_id) == 0) {
-                    current->modules[i].ble_confirmed = true;
+                    apply_observation(&current->modules[i], observed);
                     break;
                 }
             }
@@ -72,9 +83,9 @@ void machine_identity_release(void)
     configASSERT(given == pdTRUE);
 }
 
-esp_err_t machine_identity_observe_module(const char *module_id)
+esp_err_t machine_identity_observe_module(const char *module_id, double weight_grams)
 {
-    if (!module_id) return ESP_ERR_INVALID_ARG;
+    if (!module_id || !isfinite(weight_grams) || weight_grams < 0) return ESP_ERR_INVALID_ARG;
     size_t length = strnlen(module_id, MODULE_ID_MAX_LENGTH + 1);
     if (length == 0 || length > MODULE_ID_MAX_LENGTH) return ESP_ERR_INVALID_ARG;
 
@@ -92,10 +103,11 @@ esp_err_t machine_identity_observe_module(const char *module_id)
         observed_modules = observed;
     }
     observed->last_seen = esp_timer_get_time();
+    observed->weight_grams = weight_grams;
     if (current) {
         for (size_t i = 0; i < current->module_count; ++i) {
             if (strcmp(current->modules[i].module_id, module_id) == 0) {
-                current->modules[i].ble_confirmed = true;
+                apply_observation(&current->modules[i], observed);
             }
         }
     }
@@ -116,7 +128,7 @@ esp_err_t machine_identity_refresh(int *status)
     for (size_t i = 0; i < snapshot->module_count; ++i) {
         for (const observed_module_t *observed = observed_modules; observed; observed = observed->next) {
             if (strcmp(snapshot->modules[i].module_id, observed->module_id) == 0) {
-                snapshot->modules[i].ble_confirmed = true;
+                apply_observation(&snapshot->modules[i], observed);
                 break;
             }
         }
