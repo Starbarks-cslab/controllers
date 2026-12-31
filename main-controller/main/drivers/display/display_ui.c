@@ -2,6 +2,8 @@
 
 #include <inttypes.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "esp_log.h"
 #include "esp_app_desc.h"
@@ -55,10 +57,22 @@ static lv_obj_t *widget(const char *name)
     return obj;
 }
 
+/* Setting a label or image redraws it even when nothing changed, and every
+ * redrawn pixel crosses the SPI bus. Touch only what differs. */
+static void set_text(lv_obj_t *label, const char *text)
+{
+    if (strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
+}
+
+static void set_image(lv_obj_t *image, const void *src)
+{
+    if (lv_image_get_src(image) != src) lv_image_set_src(image, src);
+}
+
 static void set_message(const char *name, const char *text)
 {
     lv_obj_t *label = widget(name);
-    lv_label_set_text(label, text);
+    set_text(label, text);
     lv_obj_set_hidden(label, !*text);
 }
 
@@ -116,59 +130,69 @@ static void update_neighbor(const machine_module_t *module, bool previous)
     if (module == NULL) return;
 
     const bool unavailable = machine_module_unavailable_reason(module) != NULL;
-    lv_image_set_src(card, unavailable ? unavailable_card : available_card);
+    set_image(card, unavailable ? unavailable_card : available_card);
     /* The blue asset faces left; the checkerboard asset faces right. */
     lv_image_set_rotation(card, previous == unavailable ? 1800 : 0);
-    lv_image_set_src(icon, unavailable ? cross_icon : capsule_small_icon);
+    set_image(icon, unavailable ? cross_icon : capsule_small_icon);
     lv_obj_set_size(icon, unavailable ? 26 : 35, unavailable ? 26 : 32);
     lv_obj_set_pos(icon, (previous ? 147 : 333) - (unavailable ? 13 : 17),
                    157 - (unavailable ? 13 : 16));
-    lv_label_set_text(name, module->flavor_name);
+    set_text(name, module->flavor_name);
 }
 
 static void update_selection(const machine_state_snapshot_t *machine,
                              const user_auth_snapshot_t *auth, const machine_snapshot_t *identity)
 {
     lv_obj_t *name = widget("user_name");
-    lv_label_set_text(name, auth->name);
+    set_text(name, auth->name);
     lv_point_t size;
     lv_text_get_size(&size, auth->name, name_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     const int32_t width = LV_CLAMP(71, size.x + 43, 200);
     lv_obj_set_width(widget("user_pill"), width);
     lv_obj_set_x(widget("user_pill"), 321 - width);
     lv_obj_set_width(name, width - 43);
-    lv_label_set_text_fmt(widget("budget"), "%" PRId64, auth->remaining_capsules);
+    char text[24];
+    snprintf(text, sizeof(text), "%" PRId64, auth->remaining_capsules);
+    set_text(widget("budget"), text);
 
     const machine_module_t *module = selected_module(machine, identity);
     const char *reason = module ? machine_module_unavailable_reason(module) :
                                  "Selection is no longer available";
-    lv_label_set_text(widget("selected"), module ? module->flavor_name : "No capsule");
-    lv_image_set_src(widget("selected_card"), reason ? unavailable_selected_card : selected_card_image);
-    lv_image_set_src(widget("selected_icon"), reason ? cross_icon : capsule_icon);
+    set_text(widget("selected"), module ? module->flavor_name : "No capsule");
+    set_image(widget("selected_card"), reason ? unavailable_selected_card : selected_card_image);
+    set_image(widget("selected_icon"), reason ? cross_icon : capsule_icon);
     lv_obj_set_size(widget("selected_icon"), reason ? 26 : 44, reason ? 26 : 40);
     lv_obj_set_pos(widget("selected_icon"), reason ? 226 : 217, reason ? 142 : 135);
     set_message("message", machine->message[0] ? machine->message : reason ? reason : "");
 
     const machine_module_t *previous = NULL;
     const machine_module_t *next = NULL;
-    if (module && identity->module_count > 1) {
+    if (module && identity->module_count == 2) {
+        /* Two flavours keep their order: the other one stays on its own side
+         * instead of always appearing on the left. */
+        const size_t index = (size_t)machine->selected_index;
+        if (index == 0) next = &identity->modules[1];
+        else previous = &identity->modules[0];
+    } else if (module && identity->module_count > 2) {
         const size_t index = (size_t)machine->selected_index;
         previous = &identity->modules[(index + identity->module_count - 1) % identity->module_count];
-        if (identity->module_count > 2) next = &identity->modules[(index + 1) % identity->module_count];
+        next = &identity->modules[(index + 1) % identity->module_count];
     }
     update_neighbor(previous, true);
     update_neighbor(next, false);
 
-    lv_obj_t *stock = widget("stock");
-    lv_label_set_text(stock, "\xE2\x80\x94");
+    snprintf(text, sizeof(text), "\xE2\x80\x94");
     if (module && module->ble_confirmed && machine_module_stock(module) != MACHINE_STOCK_UNCERTAIN) {
-        const double count = floor(module->weight_grams / module->unit_weight);
+        /* The server's estimate: whole capsules in the weight less the tolerance. */
+        const double count = floor(fmax(0, module->weight_grams - module->sensor_tolerance) /
+                                   module->unit_weight);
         if (isfinite(count) && count >= 0 && count < (double)INT64_MAX) {
-            lv_label_set_text_fmt(stock, "~%" PRId64, (int64_t)count);
+            snprintf(text, sizeof(text), "~%" PRId64, (int64_t)count);
         } else {
             ESP_LOGW("display", "Stock estimate is out of range for module %s", module->module_id);
         }
     }
+    set_text(widget("stock"), text);
 }
 
 static void update_dispensing(const machine_state_snapshot_t *machine, const machine_snapshot_t *identity)
