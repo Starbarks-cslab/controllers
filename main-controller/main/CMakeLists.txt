@@ -3,6 +3,11 @@ if(CONFIG_MACHINE_MOCK_INPUT)
     list(APPEND mock_input_sources "drivers/mock/input_driver.c")
 endif()
 
+set(gpio_input_sources)
+if(CONFIG_MACHINE_GPIO_INPUT)
+    list(APPEND gpio_input_sources "drivers/input_driver.c" "drivers/gpio/input_filter.c")
+endif()
+
 set(display_sources)
 if(CONFIG_MACHINE_ILI9488_DISPLAY)
     include("drivers/display/ui/file_list_gen.cmake")
@@ -18,7 +23,6 @@ idf_component_register(SRCS "main.c"
                             "state/machine_identity.c"
                             "state/user_auth.c"
                             "tunnel/reverse_test_tunnel.c"
-                            "drivers/input_driver.c"
                             "modes/working/user_input.c"
                             "modes/working/data_dispatcher.c"
                             "modes/working/module_receiver.c"
@@ -29,6 +33,7 @@ idf_component_register(SRCS "main.c"
                             "service/machine_snapshot.c"
                             ${display_sources}
                             ${mock_input_sources}
+                            ${gpio_input_sources}
                        INCLUDE_DIRS "." "drivers/include"
                        PRIV_REQUIRES common bt mbedtls mqtt espressif__cjson esp_app_format esp_hw_support esp_driver_gpio esp_driver_spi esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_lcd esp_netif esp_timer atanisoft__esp_lcd_ili9488 espressif__esp_lvgl_port lvgl__lvgl)
 

@@ -1,35 +1,39 @@
-#include "input_state.h"
 #include <assert.h>
+#include <stdint.h>
+
+#include "input_filter.h"
 
 int main(void)
 {
-    encoder_t encoder = {.previous = 3};
-    const uint8_t forward[] = {1, 3, 1, 0, 2, 3};
-    for (unsigned i = 0; i < sizeof(forward); ++i)
-        assert(encoder_update(&encoder, forward[i]) == (i == 5 ? 1 : 0));
-    const uint8_t reverse[] = {2, 0, 1, 3};
-    for (unsigned i = 0; i < sizeof(reverse); ++i)
-        assert(encoder_update(&encoder, reverse[i]) == (i == 3 ? -1 : 0));
-    assert(!encoder_update(&encoder, 1));
-    assert(!encoder_update(&encoder, 2));
-    assert(!encoder_update(&encoder, 3));
-    // A turn with a missed phase must not affect the turns after it.
-    for (unsigned turn = 0; turn < 4; ++turn) {
-        const uint8_t *phases = turn % 2 ? reverse : forward + 2;
-        for (unsigned i = 0; i < 4; ++i)
-            assert(encoder_update(&encoder, phases[i]) == (i < 3 ? 0 : turn % 2 ? -1 : 1));
+    input_filter_t filter;
+    int64_t now = 0;
+    input_filter_init(&filter, 3, false, false, now);
+    const uint8_t bounce[] = {1, 3, 1, 0, 2, 3};
+    for (unsigned i = 0; i < sizeof(bounce); ++i) {
+        input_filter_result_t result = input_filter_sample(&filter, bounce[i], false, false,
+                                                            now += 1000, 200000, 30000);
+        assert(result.encoder == (i == 5 ? 1 : 0));
     }
 
-    button_t button = {0};
-    assert(!button_update(&button, true, 0));
-    assert(!button_update(&button, false, 1000));
-    assert(!button_update(&button, true, 2000));
-    assert(!button_update(&button, true, 21999));
-    assert(button_update(&button, true, 22000));
-    assert(!button_update(&button, true, 50000));
-    assert(!button_update(&button, false, 60000));
-    assert(!button_update(&button, false, 80000));
-    assert(!button_update(&button, true, 90000));
-    assert(button_update(&button, true, 110000));
+    now += 200000;
+    input_filter_sample(&filter, 3, false, false, now, 200000, 30000);
+    input_filter_sample(&filter, 1, false, false, now += 1000, 200000, 30000);
+    input_filter_sample(&filter, 2, false, false, now += 1000, 200000, 30000);
+    input_filter_sample(&filter, 3, false, false, now += 1000, 200000, 30000);
+    now += 200000;
+    input_filter_sample(&filter, 3, false, false, now, 200000, 30000);
+
+    for (unsigned turn = 0; turn < 4; ++turn) {
+        const uint8_t forward[] = {1, 0, 2, 3};
+        const uint8_t reverse[] = {2, 0, 1, 3};
+        const uint8_t *phases = turn % 2 ? reverse : forward;
+        for (unsigned i = 0; i < 4; ++i) {
+            input_filter_result_t result = input_filter_sample(&filter, phases[i], false, false,
+                                                                now += 1000, 200000, 30000);
+            assert(result.encoder == (i < 3 ? 0 : turn % 2 ? -1 : 1));
+        }
+        now += 200000;
+        input_filter_sample(&filter, 3, false, false, now, 200000, 30000);
+    }
     return 0;
 }

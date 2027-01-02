@@ -226,7 +226,7 @@ esp_err_t reverse_test_tunnel_init(void)
     return ESP_OK;
 }
 
-esp_err_t reverse_test_tunnel_start(void)
+esp_err_t reverse_test_tunnel_listen(void)
 {
     if (tunnel_worker == NULL) {
         ESP_LOGE(TAG, "Tunnel worker is not initialized");
@@ -244,6 +244,13 @@ esp_err_t reverse_test_tunnel_start(void)
             return ESP_FAIL;
         }
     }
+    return ESP_OK;
+}
+
+esp_err_t reverse_test_tunnel_start(void)
+{
+    esp_err_t err = reverse_test_tunnel_listen();
+    if (err != ESP_OK) return err;
     xTaskNotifyGive(tunnel_worker);
     ESP_LOGW(TAG, "Waiting for a development relay on TCP port 18082");
     return ESP_OK;

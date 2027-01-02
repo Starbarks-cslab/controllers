@@ -50,6 +50,52 @@ config MACHINE_REVERSE_TEST_TUNNEL
 
 endmenu
 
+menu "Main controller physical input"
+
+config MACHINE_GPIO_INPUT
+    bool "Enable rotary encoder and OK/CANCEL buttons"
+    default n
+    help
+        Monitor GPIO13 (CLK), GPIO14 (DT), GPIO15 (OK) and GPIO16 (CANCEL)
+        with interrupts and internal pull-ups. Buttons are active-low.
+        Can run alongside serial mock input for card-reader testing.
+        Enabled by the project's sdkconfig.defaults. Successful queue sends
+        are logged with the gpio_input tag.
+
+config MACHINE_GPIO_INPUT_DIAGNOSTICS
+    bool "Log rotary encoder GPIO diagnostics"
+    depends on MACHINE_GPIO_INPUT
+    default n
+    help
+        Log initial CLK/DT levels and observed transitions at most ten times
+        per second. No transition reports means no pin changes were sampled.
+        Invalid counts indicate both pins changed between samples; partial
+        is the accumulated quadrature count (four produces a menu event).
+        Blocked means a burst already emitted its event. Disable after
+        diagnosing wiring or encoder behavior to reduce serial logging.
+
+config MACHINE_ENCODER_IDLE_MS
+    int "Encoder burst idle timeout (ms)"
+    depends on MACHINE_GPIO_INPUT
+    range 50 1000
+    default 200
+    help
+        Emit one +/-1 event per complete quadrature cycle, then suppress
+        further movement until neither encoder input changes for this long.
+        Even reversing direction during the same burst remains suppressed.
+
+config MACHINE_BUTTON_DEBOUNCE_MS
+    int "Button stable debounce time (ms)"
+    depends on MACHINE_GPIO_INPUT
+    range 5 100
+    default 30
+    help
+        Both press and release must remain stable for this duration.
+        Holding a button does not repeat; buttons held at boot are ignored
+        until released and pressed again.
+
+endmenu
+
 menu "Main controller development"
 
 config MACHINE_ILI9488_DISPLAY

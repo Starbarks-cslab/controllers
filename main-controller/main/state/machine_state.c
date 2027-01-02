@@ -1,4 +1,5 @@
 #include "machine_state.h"
+#include "menu_index.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -83,12 +84,21 @@ void machine_state_set_phase(machine_phase_t phase, const char *message)
 
 void machine_state_move(int32_t steps, size_t count)
 {
+    if (count == 0) {
+        ESP_LOGW(TAG, "Cannot move selection: no items");
+        return;
+    }
+    if (count > (size_t)INT16_MAX + 1) {
+        ESP_LOGE(TAG, "Cannot move selection: too many items");
+        return;
+    }
     portENTER_CRITICAL(&state_lock);
-    int64_t index = (int64_t)current.selected_index + steps;
-    if (index >= (int64_t)count) index = (int64_t)count - 1;
-    if (index < 0) index = 0;
-    if (current.phase == MACHINE_PHASE_SELECTION || current.phase == MACHINE_PHASE_ADMIN_MENU ||
-        current.phase == MACHINE_PHASE_CHECKING_BUDGET) {
+    if (current.phase == MACHINE_PHASE_SELECTION || current.phase == MACHINE_PHASE_ADMIN_MENU) {
+        current.selected_index = menu_index_move(current.selected_index, steps, count);
+    } else if (current.phase == MACHINE_PHASE_CHECKING_BUDGET) {
+        int64_t index = (int64_t)current.selected_index + steps;
+        if (index >= (int64_t)count) index = (int64_t)count - 1;
+        if (index < 0) index = 0;
         current.selected_index = (int16_t)index;
     }
     portEXIT_CRITICAL(&state_lock);

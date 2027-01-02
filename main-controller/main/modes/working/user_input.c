@@ -319,6 +319,8 @@ static void admin_input(const machine_state_snapshot_t *machine, const input_eve
         machine_state_set_phase(MACHINE_PHASE_LOGIN, NULL);
     } else if (event->kind == INPUT_ENCODER) {
         machine_state_move(event->value, MACHINE_ADMIN_OPTION_COUNT);
+        ESP_LOGI(TAG, "Admin encoder steps=%" PRId32 " selected=%d -> %d",
+                 event->value, machine->selected_index, machine_state_get().selected_index);
     } else if (event->kind == INPUT_OK) {
         switch (machine->selected_index) {
         case MACHINE_ADMIN_CAPSULES:

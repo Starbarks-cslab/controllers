@@ -16,6 +16,7 @@
 #include "mqtt/mqtt.h"
 #include "task_config.h"
 #include "tasks.h"
+#include "tunnel/reverse_test_tunnel.h"
 #include "wifi/wifi.h"
 
 static const char* TAG = "main";
@@ -66,6 +67,14 @@ static bool start_network(void)
         return false;
     }
 
+#if CONFIG_MACHINE_REVERSE_TEST_TUNNEL
+    esp_err_t tunnel_err = reverse_test_tunnel_listen();
+    if (tunnel_err != ESP_OK) {
+        report_startup_failure("Test tunnel listener setup failed", tunnel_err);
+        return false;
+    }
+#endif
+
     esp_err_t err = mqtt_init();
     if (err != ESP_OK) {
         report_startup_failure("MQTT setup failed", err);
@@ -115,11 +124,13 @@ void app_main(void)
 
     user_input_queue = create_queue(sizeof(input_event_t));
 
+#if CONFIG_MACHINE_GPIO_INPUT
     err = input_driver_start(user_input_queue);
     if (err != ESP_OK) {
         report_startup_failure("Input setup failed", err);
         return;
     }
+#endif
 #if CONFIG_MACHINE_MOCK_INPUT
     err = mock_input_start(user_input_queue);
     if (err != ESP_OK) {
